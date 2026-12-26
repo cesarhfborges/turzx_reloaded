@@ -1,0 +1,313 @@
+{
+ "version": 1,
+ "values": [
+  {
+   "name": "Pontos do display 0.96\"",
+   "group": "Tamanhos",
+   "value": "80x160",
+   "unit": "px",
+   "source": "library/display.py:59"
+  },
+  {
+   "name": "Pontos do display 2.1\"",
+   "group": "Tamanhos",
+   "value": "480x480",
+   "unit": "px",
+   "source": "library/display.py:61"
+  },
+  {
+   "name": "Pontos do display 2.8\"",
+   "group": "Tamanhos",
+   "value": "480x480",
+   "unit": "px",
+   "source": "library/display.py:63"
+  },
+  {
+   "name": "Pontos do display 3.5\"",
+   "group": "Tamanhos",
+   "value": "320x480",
+   "unit": "px",
+   "source": "library/display.py:65"
+  },
+  {
+   "name": "Pontos do display 4.6\"",
+   "group": "Tamanhos",
+   "value": "320x960",
+   "unit": "px",
+   "source": "library/display.py:67"
+  },
+  {
+   "name": "Pontos do display 5\"",
+   "group": "Tamanhos",
+   "value": "480x800",
+   "unit": "px",
+   "source": "library/display.py:69"
+  },
+  {
+   "name": "Pontos do display 5.2\"",
+   "group": "Tamanhos",
+   "value": "720x1280",
+   "unit": "px",
+   "source": "library/display.py:71"
+  },
+  {
+   "name": "Pontos do display 8\"",
+   "group": "Tamanhos",
+   "value": "800x1280",
+   "unit": "px",
+   "source": "library/display.py:73"
+  },
+  {
+   "name": "Pontos do display 8.8\"",
+   "group": "Tamanhos",
+   "value": "480x1920",
+   "unit": "px",
+   "source": "library/display.py:75"
+  },
+  {
+   "name": "Pontos do display 9.2\"",
+   "group": "Tamanhos",
+   "value": "480x1920",
+   "unit": "px",
+   "source": "library/display.py:77"
+  },
+  {
+   "name": "Pontos do display 12.3\"",
+   "group": "Tamanhos",
+   "value": "720x1920",
+   "unit": "px",
+   "source": "library/display.py:79"
+  },
+  {
+   "name": "Porcentagens",
+   "group": "Dados de exemplo",
+   "value": 50,
+   "unit": "%",
+   "source": "library/sensors/sensors_stub_static.py:30"
+  },
+  {
+   "name": "Temperatura",
+   "group": "Dados de exemplo",
+   "value": 67.3,
+   "unit": "°C",
+   "source": "library/sensors/sensors_stub_static.py:31"
+  },
+  {
+   "name": "Frequência da CPU",
+   "group": "Dados de exemplo",
+   "value": 2400,
+   "unit": "MHz",
+   "source": "library/sensors/sensors_stub_static.py:34"
+  },
+  {
+   "name": "Disco",
+   "group": "Dados de exemplo",
+   "value": 1000,
+   "unit": "GB",
+   "source": "library/sensors/sensors_stub_static.py:35"
+  },
+  {
+   "name": "Memória",
+   "group": "Dados de exemplo",
+   "value": 64,
+   "unit": "GB",
+   "source": "library/sensors/sensors_stub_static.py:36"
+  },
+  {
+   "name": "Memória da GPU",
+   "group": "Dados de exemplo",
+   "value": 32,
+   "unit": "GB",
+   "source": "library/sensors/sensors_stub_static.py:37"
+  },
+  {
+   "name": "Rede",
+   "group": "Dados de exemplo",
+   "value": 1061000000,
+   "unit": "B/s",
+   "source": "library/sensors/sensors_stub_static.py:38"
+  },
+  {
+   "name": "FPS",
+   "group": "Dados de exemplo",
+   "value": 120,
+   "unit": "fps",
+   "source": "library/sensors/sensors_stub_static.py:39"
+  },
+  {
+   "name": "Frequência da GPU",
+   "group": "Dados de exemplo",
+   "value": 1500,
+   "unit": "MHz",
+   "source": "library/sensors/sensors_stub_static.py:40"
+  },
+  {
+   "name": "Data fixa",
+   "group": "Dados de exemplo",
+   "value": 1694014609,
+   "unit": "s (época Unix)",
+   "source": "library/stats.py:745"
+  },
+  {
+   "name": "Tempo ligado",
+   "group": "Dados de exemplo",
+   "value": 4294036,
+   "unit": "s",
+   "source": "library/stats.py:782"
+  },
+  {
+   "name": "Pontos no histórico do gráfico",
+   "group": "Desenho",
+   "value": 10,
+   "unit": "leituras",
+   "source": "library/stats.py:44"
+  },
+  {
+   "name": "Folga da escala automática",
+   "group": "Desenho",
+   "value": 5,
+   "unit": "unidades",
+   "source": "library/lcd/lcd_comm.py:480"
+  },
+  {
+   "name": "Volta usada nas contas de ângulo",
+   "group": "Desenho",
+   "value": 361,
+   "unit": "graus",
+   "source": "library/lcd/lcd_comm.py:625"
+  },
+  {
+   "name": "Menor intervalo do clima",
+   "group": "Tempos",
+   "value": 300,
+   "unit": "s",
+   "source": "library/scheduler.py:175"
+  },
+  {
+   "name": "Espera depois de reiniciar o display (rev. A)",
+   "group": "Tempos",
+   "value": 5,
+   "unit": "s",
+   "source": "library/lcd/lcd_comm_rev_a.py:132"
+  },
+  {
+   "name": "Pausa depois de cada imagem (rev. B)",
+   "group": "Tempos",
+   "value": 0.05,
+   "unit": "s",
+   "source": "library/lcd/lcd_comm_rev_b.py:256"
+  },
+  {
+   "name": "Atualização da rotação dos ventiladores",
+   "group": "Tempos",
+   "value": 500,
+   "unit": "ms",
+   "source": "configure.py:793"
+  },
+  {
+   "name": "Velocidade",
+   "group": "Porta serial",
+   "value": 115200,
+   "unit": "baud",
+   "source": "library/lcd/lcd_comm.py:123"
+  },
+  {
+   "name": "Tentativas para abrir",
+   "group": "Porta serial",
+   "value": 10,
+   "unit": "vezes",
+   "source": "library/lcd/lcd_comm.py:49"
+  },
+  {
+   "name": "Espera entre tentativas",
+   "group": "Porta serial",
+   "value": 1,
+   "unit": "s",
+   "source": "library/lcd/lcd_comm.py:50"
+  },
+  {
+   "name": "Mensagem da rev. C",
+   "group": "Porta serial",
+   "value": 250,
+   "unit": "bytes",
+   "source": "library/lcd/lcd_comm_rev_c.py:200"
+  },
+  {
+   "name": "Máximo suposto",
+   "group": "Ventiladores",
+   "value": 1500,
+   "unit": "RPM",
+   "source": "library/sensors/sensors_python.py:100"
+  },
+  {
+   "name": "Máximo suposto acima de 1500",
+   "group": "Ventiladores",
+   "value": 2200,
+   "unit": "RPM",
+   "source": "library/sensors/sensors_python.py:98"
+  },
+  {
+   "name": "Máximo suposto acima de 2200",
+   "group": "Ventiladores",
+   "value": 3000,
+   "unit": "RPM",
+   "source": "library/sensors/sensors_python.py:96"
+  },
+  {
+   "name": "Moldura da luz",
+   "group": "Editor",
+   "value": 12,
+   "unit": "px",
+   "source": "theme-editor.py:80"
+  },
+  {
+   "name": "Passo do zoom",
+   "group": "Editor",
+   "value": 0.2,
+   "unit": "x",
+   "source": "theme-editor.py:226"
+  },
+  {
+   "name": "Passo curto das setas",
+   "group": "Editor",
+   "value": 1,
+   "unit": "px",
+   "source": "pedido do dono"
+  },
+  {
+   "name": "Passo longo das setas",
+   "group": "Editor",
+   "value": 10,
+   "unit": "px",
+   "source": "pedido do dono"
+  },
+  {
+   "name": "Conferência do config.yaml",
+   "group": "Tempos",
+   "value": 1,
+   "unit": "s",
+   "source": "main.py:78"
+  },
+  {
+   "name": "Casas decimais das porcentagens lidas",
+   "group": "Desenho",
+   "value": 1,
+   "unit": "casa",
+   "source": "library/sensors/sensors_python.py:126"
+  },
+  {
+   "name": "Aviso no Turing 3.5\"",
+   "group": "Brilho",
+   "value": 50,
+   "unit": "% (acima de)",
+   "source": "configure.py:781"
+  },
+  {
+   "name": "Altura a menos da ponta redonda do medidor",
+   "group": "Desenho",
+   "value": 2,
+   "unit": "px",
+   "source": "library/lcd/lcd_comm.py:549"
+  }
+ ]
+}

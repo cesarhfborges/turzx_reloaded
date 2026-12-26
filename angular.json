@@ -1,0 +1,31 @@
+{
+  "$schema": "./node_modules/@angular/cli/lib/config/schema.json",
+  "version": 1,
+  "cli": { "analytics": false, "packageManager": "npm" },
+  "newProjectRoot": "projects",
+  "projects": {
+    "turzx-studio": {
+      "projectType": "application",
+      "root": "",
+      "sourceRoot": "src",
+      "prefix": "app",
+      "schematics": { "@schematics/angular:component": { "changeDetection": "OnPush", "inlineTemplate": true, "inlineStyle": true, "skipTests": true } },
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "outputPath": { "base": "dist/ui", "browser": "browser" },
+            "index": "src/index.html",
+            "browser": "src/main.ts",
+            "tsConfig": "tsconfig.app.json",
+            "styles": ["node_modules/primeicons/primeicons.css", "src/styles.css"],
+            "outputHashing": "none",
+            "budgets": [{ "type": "initial", "maximumError": "4MB" }]
+          },
+          "configurations": { "production": { "optimization": { "scripts": true, "styles": { "minify": true, "inlineCritical": false }, "fonts": false } }, "development": { "optimization": false, "sourceMap": true } },
+          "defaultConfiguration": "production"
+        }
+      }
+    }
+  }
+}

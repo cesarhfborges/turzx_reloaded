@@ -1,0 +1,9 @@
+# Baixado ou gerado: `npm install` e `npm run build` refazem.
+node_modules/
+dist/
+.angular/
+shots/
+
+# Preferências locais do editor de código
+.idea/
+*.log

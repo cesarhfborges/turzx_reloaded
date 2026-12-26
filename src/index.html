@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <title>TURZX Studio</title>
+    <base href="/" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' app://res; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' app://res blob: data:; media-src 'self' app://res blob:; font-src 'self' app://res data:; connect-src 'self' app://res blob: data:" />
+    <!-- Carregamento: aparece antes de o Angular existir; src/main.ts o remove quando a primeira página está pronta. -->
+    <style>
+      :root { color-scheme: light dark }
+      #loading { position: fixed; inset: 0; z-index: 9999; display: grid; place-content: center; justify-items: center; gap: 18px; background: light-dark(#fafafa, #1c1c1c); color: light-dark(#616161, #a0a0a0); font: 14px 'Noto Sans', 'Segoe UI', system-ui, sans-serif; transition: opacity .2s }
+      #loading.done { opacity: 0; pointer-events: none }
+      #loading i { width: 60px; height: 60px; box-sizing: border-box; border-radius: 50%; border: 3px solid transparent; border-top-color: light-dark(#005fb8, #57c8ff); border-bottom-color: light-dark(#005fb8, #57c8ff); animation: turn 1.1s linear infinite }
+      #loading.failed i { display: none }
+      #loading p { margin: 0; max-width: 60ch; text-align: center }
+      @keyframes turn { to { transform: rotate(360deg) } }
+      @media (prefers-reduced-motion: reduce) { #loading i { animation-duration: 4s } }
+    </style>
+  </head>
+  <body>
+    <div id="loading" role="status"><i></i><p>Carregando…</p></div>
+    <app-root></app-root>
+  </body>
+</html>

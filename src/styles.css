@@ -1,0 +1,42 @@
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#fafafa, #1c1c1c);
+  --panel: light-dark(#ffffff, #232323);
+  --control: light-dark(#fdfdfd, #2a2a2a);
+  --line: light-dark(#dcdcdc, #363636);
+  --text: light-dark(#1b1b1b, #fafafa);
+  --muted: light-dark(#616161, #a0a0a0);
+  --accent: light-dark(#005fb8, #57c8ff);
+  --link: light-dark(#4b4bc8, #a3a3ff);
+  --warn: light-dark(#b35600, #ffa726);
+  --bad: light-dark(#c42b1c, #ff5c5c);
+  --good: light-dark(#0f7b3a, #50fa7b);
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--text); font: 14px/1.4 'Noto Sans', 'Segoe UI', system-ui, sans-serif; overflow: hidden; }
+main > :not(router-outlet) { flex: 1; min-width: 0; min-height: 0; }
+app-root { display: flex; flex-direction: column; height: 100%; }
+h2 { font-size: 17px; font-weight: 500; margin: 0 0 10px; }
+h3 { font-size: 15px; font-weight: 500; margin: 0; }
+p { margin: 0; }
+button { font: inherit; }
+a.link, button.link { color: var(--link); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: none; text-align: left; }
+a.link:hover, button.link:hover { text-decoration: underline; }
+.muted { color: var(--muted); }
+.on-air { flex: none; padding: 2px 9px; border-radius: 20px; background: var(--accent); color: light-dark(#fff, #000); font-size: 11px; font-weight: 600; }
+.tool { display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; text-decoration: none; }
+.tool:hover:not(:disabled) { color: var(--text); background: light-dark(#eee, #333); }
+.tool:disabled { opacity: .3; cursor: default; }
+.warn { color: var(--warn); }
+.bad { color: var(--bad); }
+.row { display: flex; align-items: center; gap: 8px; }
+.grow { flex: 1; min-width: 0; }
+.form { display: grid; grid-template-columns: minmax(120px, 180px) minmax(0, 1fr); gap: 7px 12px; align-items: center; }
+.form > .wide { grid-column: 1 / -1; }
+.form p-select, .form input[pInputText], .form p-inputnumber, .form p-slider, .form p-inputnumber input { width: 100%; }
+.ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scroll { overflow: auto; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: var(--line); border-radius: 5px; border: 2px solid transparent; background-clip: padding-box; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

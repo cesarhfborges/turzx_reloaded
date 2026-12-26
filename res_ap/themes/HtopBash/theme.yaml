@@ -1,0 +1,307 @@
+author: "Cesar (Bash/htop)"
+
+display:
+  DISPLAY_ORIENTATION: portrait
+  DISPLAY_RGB_LED: 80, 250, 123
+
+static_images:
+  BACKGROUND:
+    PATH: background.png
+    X: 0
+    Y: 0
+    WIDTH: 320
+    HEIGHT: 480
+
+static_text:
+  WIN_TITLE:
+    TEXT: "(htop) cesar@mint:_"
+    X: 62
+    Y: 9
+    FONT: generale-mono/GeneraleMonoA.ttf
+    FONT_SIZE: 12
+    FONT_COLOR: 139, 233, 253
+    BACKGROUND_IMAGE: background.png
+
+  PROMPT_CMD:
+    TEXT: "$ htop --sysmon"
+    X: 14
+    Y: 38
+    FONT: generale-mono/GeneraleMonoA.ttf
+    FONT_SIZE: 13
+    FONT_COLOR: 80, 250, 123
+    BACKGROUND_IMAGE: background.png
+
+  CPU_LABEL:
+    TEXT: "CPU [                  ]"
+    X: 14
+    Y: 102
+    FONT: generale-mono/GeneraleMonoA.ttf
+    FONT_SIZE: 13
+    FONT_COLOR: 80, 250, 123
+    BACKGROUND_IMAGE: background.png
+  CPU_MODEL:
+    TEXT: "# Intel i7-12700K"
+    X: 14
+    Y: 72
+    FONT: generale-mono/GeneraleMonoA.ttf
+    FONT_SIZE: 12
+    FONT_COLOR: 139, 148, 158
+    BACKGROUND_IMAGE: background.png
+
+  GPU_LABEL:
+    TEXT: "GPU [                  ]"
+    X: 14
+    Y: 192
+    FONT: generale-mono/GeneraleMonoA.ttf
+    FONT_SIZE: 13
+    FONT_COLOR: 139, 233, 253
+    BACKGROUND_IMAGE: background.png
+  GPU_MODEL:
+    TEXT: "# MSI RTX 2060 6GB"
+    X: 14
+    Y: 162
+    FONT: generale-mono/GeneraleMonoA.ttf
+    FONT_SIZE: 12
+    FONT_COLOR: 139, 148, 158
+    BACKGROUND_IMAGE: background.png
+
+  RAM_LABEL:
+    TEXT: "MEM [                  ]"
+    X: 14
+    Y: 282
+    FONT: generale-mono/GeneraleMonoA.ttf
+    FONT_SIZE: 13
+    FONT_COLOR: 241, 250, 140
+    BACKGROUND_IMAGE: background.png
+  RAM_MODEL:
+    TEXT: "# DIMM 32GB DDR4-3200Mhz"
+    X: 14
+    Y: 252
+    FONT: generale-mono/GeneraleMonoA.ttf
+    FONT_SIZE: 12
+    FONT_COLOR: 139, 148, 158
+    BACKGROUND_IMAGE: background.png
+
+  DISK_HEADER:
+    TEXT: "$ df -h /"
+    X: 14
+    Y: 342
+    FONT: generale-mono/GeneraleMonoA.ttf
+    FONT_SIZE: 13
+    FONT_COLOR: 80, 250, 123
+    BACKGROUND_IMAGE: background.png
+  DISK_USED_LBL:
+    TEXT: "Used :"
+    X: 14
+    Y: 370
+    FONT: generale-mono/GeneraleMonoA.ttf
+    FONT_SIZE: 14
+    FONT_COLOR: 139, 148, 158
+    BACKGROUND_IMAGE: background.png
+  DISK_FREE_LBL:
+    TEXT: "Avail:"
+    X: 14
+    Y: 398
+    FONT: generale-mono/GeneraleMonoA.ttf
+    FONT_SIZE: 14
+    FONT_COLOR: 139, 148, 158
+    BACKGROUND_IMAGE: background.png
+
+  FOOTER_KEYS:
+    TEXT: "F10 Quit  |  sysmon"
+    X: 14
+    Y: 454
+    FONT: generale-mono/GeneraleMonoA.ttf
+    FONT_SIZE: 11
+    FONT_COLOR: 139, 148, 158
+    BACKGROUND_IMAGE: background.png
+
+STATS:
+  CPU:
+    PERCENTAGE:
+      INTERVAL: 1
+      TEXT:
+        SHOW: True
+        SHOW_UNIT: True
+        X: 226
+        Y: 97
+        FONT: generale-mono/GeneraleMonoA.ttf
+        FONT_SIZE: 22
+        FONT_COLOR: 80, 250, 123
+        BACKGROUND_IMAGE: background.png
+      GRAPH:
+        SHOW: True
+        X: 64
+        Y: 102
+        WIDTH: 144
+        HEIGHT: 11
+        MIN_VALUE: 0
+        MAX_VALUE: 100
+        BAR_COLOR: 80, 250, 123
+        BAR_OUTLINE: False
+        BACKGROUND_IMAGE: background.png
+    FREQUENCY:
+      INTERVAL: 5
+      TEXT:
+        SHOW: True
+        SHOW_UNIT: True
+        X: 14
+        Y: 124
+        FONT: generale-mono/GeneraleMonoA.ttf
+        FONT_SIZE: 13
+        FONT_COLOR: 241, 250, 140
+        BACKGROUND_IMAGE: background.png
+    TEMPERATURE:
+      INTERVAL: 5
+      TEXT:
+        SHOW: True
+        SHOW_UNIT: True
+        X: 140
+        Y: 124
+        FONT: generale-mono/GeneraleMonoA.ttf
+        FONT_SIZE: 13
+        FONT_COLOR: 255, 121, 198
+        BACKGROUND_IMAGE: background.png
+
+  GPU:
+    INTERVAL: 1
+    PERCENTAGE:
+      GRAPH:
+        SHOW: True
+        X: 64
+        Y: 192
+        WIDTH: 144
+        HEIGHT: 11
+        MIN_VALUE: 0
+        MAX_VALUE: 100
+        BAR_COLOR: 139, 233, 253
+        BAR_OUTLINE: False
+        BACKGROUND_IMAGE: background.png
+      TEXT:
+        SHOW: True
+        SHOW_UNIT: True
+        X: 226
+        Y: 187
+        FONT: generale-mono/GeneraleMonoA.ttf
+        FONT_SIZE: 22
+        FONT_COLOR: 139, 233, 253
+        BACKGROUND_IMAGE: background.png
+    MEMORY:
+      TEXT:
+        SHOW: True
+        SHOW_UNIT: True
+        X: 14
+        Y: 214
+        FONT: generale-mono/GeneraleMonoA.ttf
+        FONT_SIZE: 13
+        FONT_COLOR: 241, 250, 140
+        BACKGROUND_IMAGE: background.png
+    TEMPERATURE:
+      TEXT:
+        SHOW: True
+        SHOW_UNIT: True
+        X: 140
+        Y: 214
+        FONT: generale-mono/GeneraleMonoA.ttf
+        FONT_SIZE: 13
+        FONT_COLOR: 255, 121, 198
+        BACKGROUND_IMAGE: background.png
+
+  MEMORY:
+    INTERVAL: 5
+    VIRTUAL:
+      GRAPH:
+        SHOW: True
+        X: 64
+        Y: 282
+        WIDTH: 144
+        HEIGHT: 11
+        MIN_VALUE: 0
+        MAX_VALUE: 100
+        BAR_COLOR: 241, 250, 140
+        BAR_OUTLINE: False
+        BACKGROUND_IMAGE: background.png
+      USED:
+        SHOW: True
+        SHOW_UNIT: True
+        X: 14
+        Y: 304
+        FONT: generale-mono/GeneraleMonoA.ttf
+        FONT_SIZE: 13
+        FONT_COLOR: 241, 250, 140
+        BACKGROUND_IMAGE: background.png
+      FREE:
+        SHOW: True
+        SHOW_UNIT: True
+        X: 140
+        Y: 304
+        FONT: generale-mono/GeneraleMonoA.ttf
+        FONT_SIZE: 13
+        FONT_COLOR: 139, 148, 158
+        BACKGROUND_IMAGE: background.png
+      PERCENT_TEXT:
+        SHOW: True
+        SHOW_UNIT: True
+        X: 226
+        Y: 277
+        FONT: generale-mono/GeneraleMonoA.ttf
+        FONT_SIZE: 22
+        FONT_COLOR: 241, 250, 140
+        BACKGROUND_IMAGE: background.png
+
+  DISK:
+    INTERVAL: 10
+    USED:
+      TEXT:
+        SHOW: True
+        SHOW_UNIT: True
+        X: 85
+        Y: 368
+        FONT: generale-mono/GeneraleMonoA.ttf
+        FONT_SIZE: 16
+        FONT_COLOR: 139, 233, 253
+        BACKGROUND_IMAGE: background.png
+      PERCENT_TEXT:
+        SHOW: True
+        SHOW_UNIT: True
+        X: 226
+        Y: 378
+        FONT: generale-mono/GeneraleMonoA.ttf
+        FONT_SIZE: 24
+        FONT_COLOR: 80, 250, 123
+        BACKGROUND_IMAGE: background.png
+    FREE:
+      TEXT:
+        SHOW: True
+        SHOW_UNIT: True
+        X: 85
+        Y: 396
+        FONT: generale-mono/GeneraleMonoA.ttf
+        FONT_SIZE: 16
+        FONT_COLOR: 80, 250, 123
+        BACKGROUND_IMAGE: background.png
+
+  DATE:
+    INTERVAL: 1
+    DAY:
+      TEXT:
+        SHOW: True
+        X: 14
+        Y: 438
+        FONT: generale-mono/GeneraleMonoA.ttf
+        FONT_SIZE: 12
+        FONT_COLOR: 241, 250, 140
+        BACKGROUND_IMAGE: background.png
+        WIDTH: 200
+        ANCHOR: lt
+    HOUR:
+      TEXT:
+        SHOW: True
+        X: 226
+        Y: 38
+        FONT: generale-mono/GeneraleMonoA.ttf
+        FONT_SIZE: 13
+        FONT_COLOR: 241, 250, 140
+        BACKGROUND_IMAGE: background.png
+        WIDTH: 85
+        ANCHOR: lt

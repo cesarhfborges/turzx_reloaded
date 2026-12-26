@@ -1,0 +1,50 @@
+# TURZX Studio: guia para quem mexe no código (pessoas e IAs)
+
+Monitor de sistema e editor de telas para displays USB-C. Angular 21, PrimeNG 21, Electron e TypeScript. Lê e grava os mesmos temas (`theme.yaml`) do turing-smart-screen-python (GPL-3.0), guardados em `res_ap/`.
+
+## Rodar
+
+- `npm run dev`: compila e abre. Com o app aberto, salvar um arquivo já atualiza: mudança em `src/` recarrega a janela; mudança em `electron/` ou `shared/` recompila, fecha e reabre o app na mesma página.
+- `npm test`: temas, grupos, YAML e as mensagens dos displays seriais.
+- `npm run build`: confere os tipos e compila tudo.
+- `electron . --screenshot shots/now.png [--page grupos]`: abre sem mostrar janela, salva a foto e sai. Trabalha em cópias das configurações, mas salvar uma tela grava mesmo em `res_ap/themes`.
+
+## Onde fica cada coisa
+
+| Pasta | Conteúdo |
+|---|---|
+| `shared/` | Tipos, catálogo de sensores e leitura de temas, usados pelos dois lados |
+| `electron/core` | Configurações, contexto dos módulos, atualização ao vivo |
+| `electron/modules` | Um arquivo por recurso: sensores, mercado, clima, temas, mídia, display |
+| `electron/drivers` | Comunicação com cada modelo de display |
+| `src/app/engine` | Desenho das telas |
+| `src/app/features` | Páginas: Painel, Grupos, Editor, Configurações |
+
+O conceito central é o **grupo** (`shared/groups.ts`): painéis ou player de mídia. O Painel só escolhe o grupo e como ele toca. Configurações de display e de monitoramento ficam apenas em Configurações.
+
+## Acrescentar
+
+- **Página:** uma linha em `src/app/features/registry.ts`; com `menu: true` ela entra no menu do topo.
+- **Recurso do processo principal:** implemente `AppModule` (`electron/core/context.ts`), inclua em `electron/modules/index.ts` e declare os canais em `IpcApi` (`shared/types.ts`).
+- **Sensor:** descreva-o em `shared/catalog.ts` e entregue o valor em um módulo. Ele aparece sozinho como origem de dados no editor.
+- **Algo que se edita e se salva:** registre em `Unsaved.watch()` (`src/app/core/unsaved.ts`). Fechar a janela, sair do app ou trocar de página passa a perguntar entre salvar, descartar e continuar. Nunca recupere rascunhos depois de fechar.
+- **Display:** estenda `SerialDriver` e acrescente um caso em `tests/drivers.test.ts`.
+
+## Regras de Angular e PrimeNG
+
+- Componentes independentes, `ChangeDetectionStrategy.OnPush`, sem zone.js. Estado em `signal`, `computed`, `linkedSignal`; `effect` só para falar com algo de fora.
+- `input()`, `output()`, `model()`, `viewChild()` e `inject()`; `@if`, `@for`, `@switch`. Eventos do elemento no campo `host`. Nada de `@Input`, `@Output`, `@HostListener`, `*ngIf`, `*ngFor`, `ngClass`.
+- PrimeNG: não use `styleClass`, `transitionOptions`, nem `label`/`icon` na diretiva `pButton`. Use `class`, `<p-button>` e as opções `pt`.
+- Só menu no topo, nunca lateral. Toda cor precisa funcionar no claro e no escuro (`light-dark()` ou as variáveis de `src/styles.css`).
+
+## Documentação para IAs
+
+- `docs/ai/angular-best-practices.md`, `docs/ai/primeng-llms.txt` (índice) e `docs/ai/primeng-llms-full.txt` (completo).
+- Cada página do PrimeNG existe em texto, por exemplo `https://v21.primeng.org/llms/components/button.md`.
+- `.mcp.json`, `.cursor/` e `.vscode/` já ligam o servidor MCP do PrimeNG; ele vale a partir da próxima sessão da IA.
+
+## Limites conhecidos
+
+- As cotações vêm do CoinGecko e do Yahoo Finance; o do Yahoo não é um serviço oficial e pode mudar.
+- FPS não tem fonte no Linux. O clima precisa de uma chave do OpenWeatherMap.
+- Os displays seriais foram conferidos byte a byte com uma porta falsa, não com o aparelho. Os modelos ligados direto por USB e as versões para Windows e macOS não foram testados.

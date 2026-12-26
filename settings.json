@@ -1,0 +1,43 @@
+{
+  "appearance": "dark",
+  "mock": false,
+  "autostart": false,
+  "closeToTray": false,
+  "resDir": "",
+  "groups": [
+    {
+      "id": "uegpsiuo",
+      "name": "Meus painéis",
+      "kind": "panels",
+      "play": "fixed",
+      "seconds": 10,
+      "current": "ertsylbv",
+      "orientation": "portrait",
+      "items": [
+        {
+          "id": "puuyy7zd",
+          "enabled": true,
+          "seconds": null,
+          "theme": "Cyberpunk"
+        },
+        {
+          "id": "ertsylbv",
+          "enabled": true,
+          "seconds": null,
+          "theme": "HtopBash"
+        }
+      ]
+    }
+  ],
+  "activeGroup": "uegpsiuo",
+  "customSensors": [],
+  "market": [
+    {
+      "kind": "crypto",
+      "symbol": "bitcoin",
+      "ticker": "BTC",
+      "name": "Bitcoin",
+      "currency": "brl"
+    }
+  ]
+}
