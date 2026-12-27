@@ -1,5 +1,5 @@
 /** Abrir junto com o computador, já na bandeja. */
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { app } from 'electron';
@@ -16,12 +16,12 @@ const args = () => (app.isPackaged ? [HIDDEN] : [app.getAppPath(), HIDDEN]);
 
 /** Regras do arquivo .desktop: entre aspas, com \ antes de aspas, crase, cifrão e barra; % dobrado. */
 export const quoted = (s: string): string => `"${s.replace(/[\\"`$]/g, '\\$&').replace(/\\/g, '\\\\').replace(/%/g, '%%')}"`;
-const entry = () => `[Desktop Entry]
+const entry = (icon: string) => `[Desktop Entry]
 Type=Application
 Name=TURZX Studio
 Comment=Telas do display USB
 Exec=${[program(), ...args()].map(quoted).join(' ')}
-Icon=${join(app.getAppPath(), 'assets', 'icon.png')}
+Icon=${icon}
 Terminal=false
 X-GNOME-Autostart-enabled=true
 X-GNOME-Autostart-Delay=5
@@ -44,11 +44,21 @@ function info(): StartupInfo {
 export const startupModule: AppModule = {
   id: 'startup',
   setup(ctx) {
+    const file = join(dir(), NAME);
+    /** Um AppImage só existe montado enquanto está aberto: o ícone precisa ficar em um lugar fixo. */
+    const icon = (): string => {
+      const own = join(app.getAppPath(), 'assets', 'icon.png');
+      if (!app.isPackaged) return own;
+      const fixed = join(ctx.paths.data, 'icon.png');
+      if (!existsSync(fixed)) copyFileSync(own, fixed);
+      return fixed;
+    };
+    // O AppImage pode ter mudado de pasta ou de versão: o início automático aponta sempre para o que foi aberto por último.
+    if (process.env['APPIMAGE'] && process.platform === 'linux' && !process.argv.some((a) => a.startsWith('--screenshot')) && existsSync(file)) writeAtomic(file, entry(icon()));
     ctx.handle('startup:get', info);
     ctx.handle('startup:set', (on) => {
-      const file = join(dir(), NAME);
       if (process.platform !== 'linux') app.setLoginItemSettings({ openAtLogin: on, path: program(), args: args() });
-      else if (on) { mkdirSync(dir(), { recursive: true }); writeAtomic(file, entry()); }
+      else if (on) { mkdirSync(dir(), { recursive: true }); writeAtomic(file, entry(icon())); }
       else rmSync(file, { force: true });
       return info();
     });

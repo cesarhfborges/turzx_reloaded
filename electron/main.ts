@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import { copyFileSync, cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { app, BrowserWindow, ipcMain, Menu, nativeImage, nativeTheme, net, protocol, screen, Tray } from 'electron';
@@ -7,6 +7,7 @@ import type { AppContext } from './core/context.ts';
 import { CloseGuard } from './core/close-guard.ts';
 import { hotReload } from './core/hot-reload.ts';
 import { isInstalling } from './modules/hwlibs.ts';
+import { firstRun } from './core/first-run.ts';
 import { ConfigStore, SettingsStore } from './core/stores.ts';
 import { MODULES } from './modules/index.ts';
 import { mediaDir } from './modules/media.ts';
@@ -95,10 +96,7 @@ function reopen(): void {
 
 async function start(): Promise<void> {
   const data = app.isPackaged ? app.getPath('userData') : root;
-  if (app.isPackaged && !existsSync(join(data, 'res_ap'))) {
-    cpSync(join(process.resourcesPath, 'res_ap'), join(data, 'res_ap'), { recursive: true });
-    cpSync(join(process.resourcesPath, 'config.yaml'), join(data, 'config.yaml'));
-  }
+  if (app.isPackaged) await firstRun(process.resourcesPath, data);
   // A foto trabalha em cópias, para os testes nunca mexerem nas configurações da pessoa.
   const prefs = shot ? app.getPath('userData') : data;
   if (shot) {

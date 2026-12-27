@@ -3,6 +3,7 @@ node_modules/
 dist/
 .angular/
 shots/
+release/
 
 # Preferências locais do editor de código
 .idea/

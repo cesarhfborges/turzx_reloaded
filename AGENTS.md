@@ -7,6 +7,7 @@ Monitor de sistema e editor de telas para displays USB-C. Angular 21, PrimeNG 21
 - `npm run dev`: compila e abre. Com o app aberto, salvar um arquivo já atualiza: mudança em `src/` recarrega a janela; mudança em `electron/` ou `shared/` recompila, fecha e reabre o app na mesma página.
 - `npm test`: temas, grupos, YAML e as mensagens dos displays seriais.
 - `npm run build`: confere os tipos e compila tudo.
+- `npm run appimage`: gera `release/TURZX-Studio-<versão>-x86_64.AppImage`. Leva as telas, a mídia e as configurações atuais; na primeira vez que abre, copia tudo para `~/.config/TURZX Studio` (`electron/core/first-run.ts`) e passa a usar só essa cópia. Bibliotecas da interface ficam em `devDependencies`, porque já vão compiladas em `dist/`; em `dependencies`, só o que o pacote precisa carregar.
 - `electron . --screenshot shots/now.png [--page grupos]`: abre sem mostrar janela, salva a foto e sai. Trabalha em cópias das configurações, mas salvar uma tela grava mesmo em `res_ap/themes`.
 
 ## Onde fica cada coisa
