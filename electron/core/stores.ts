@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { ensureGroups } from '../../shared/groups.ts';
+import { multimediaOf } from '../../shared/multimedia.ts';
 import { parseYaml, yamlSetMany } from '../../shared/yaml-edit.ts';
 import type { AppSettings, ConfigData, ConfigPatch } from '../../shared/types.ts';
 import { DEFAULT_SETTINGS } from './context.ts';
@@ -58,7 +59,7 @@ export class SettingsStore {
     let saved: Partial<AppSettings> & { screens?: object } = {};
     try { saved = JSON.parse(readFileSync(file, 'utf8')); } catch { /* primeira vez */ }
     const { screens: _old, ...rest } = saved, first = !saved.groups?.length;
-    this.data = { ...DEFAULT_SETTINGS, ...rest, ...ensureGroups(saved, theme) };
+    this.data = { ...DEFAULT_SETTINGS, ...rest, ...ensureGroups(saved, theme), multimedia: multimediaOf(saved.multimedia) };
     if (first) this.save({});
   }
   get(): AppSettings { return this.data; }

@@ -1,11 +1,12 @@
 /** Desenho dos itens. As contas seguem o original, que usa a biblioteca Pillow; ver MECHANICS.md. */
 import { fixed } from '@shared/pynum';
 import type { Props } from '@shared/theme';
+import { wrapText } from './wrap.ts';
 
 export type Ctx = OffscreenCanvasRenderingContext2D;
 export interface Box {
   x: number; y: number; w: number; h: number;
-  /** O que o editor contorna e compara: as letras que se veem ou, em um número com mínimo de caracteres, a caixa inteira desse mínimo. */
+  /** Só em textos sem largura definida, o que o editor contorna e compara: as letras que se veem ou, com mínimo de caracteres, a caixa inteira desse mínimo. */
   ink?: Box;
 }
 export interface Scene {
@@ -64,16 +65,6 @@ function visible(ctx: Ctx, lines: { t: string; x: number; y: number }[]): Box | 
   const x = Math.floor(l + 0.25), y = Math.floor(t + 0.25);
   return { x, y, w: Math.max(1, Math.ceil(r - 0.25) - x), h: Math.max(1, Math.ceil(b - 0.25) - y) };
 }
-/** Tira de uma área reservada (WIDTH) os lados onde não há letra. Até 2 pontos é a folga normal da fonte, e o lado fica. */
-export function trimmed(slot: Box, ink: Box | undefined): Box {
-  if (!ink) return slot;
-  const cut = (from: number, size: number, a: number, len: number): [number, number] => {
-    const start = a - from > 2 ? a : from, end = from + size - (a + len) > 2 ? a + len : from + size;
-    return [start, Math.max(1, end - start)];
-  };
-  const [x, w] = cut(slot.x, slot.w, ink.x, ink.w), [y, h] = cut(slot.y, slot.h, ink.y, ink.h);
-  return { x, y, w, h };
-}
 function setFont(s: Scene, path: string, size: number): boolean {
   const f = s.font(path);
   if (!f) return false;
@@ -84,13 +75,14 @@ function setFont(s: Scene, path: string, size: number): boolean {
 }
 
 /** Âncora de duas letras. Horizontal: l, m, r. Vertical: a (linha alta), t (topo da tinta), m, s (linha de base), b, d. */
-export function drawText(s: Scene, p: Props, text: string, color?: string, cell?: string): Box | null {
+export function drawText(s: Scene, p: Props, text: string, color?: string, cell?: string, cut = false): Box | null {
   const size = num(p['FONT_SIZE'], 10);
   if (!text || !setFont(s, String(p['FONT'] ?? 'roboto-mono/RobotoMono-Regular.ttf'), size)) return null;
   const { ctx } = s;
   const anchor = String(p['ANCHOR'] ?? 'lt'), h0 = anchor[0], v0 = anchor[1] ?? 't';
   let x = num(p['X'], 0), y = num(p['Y'], 0);
   const width = num(p['WIDTH'], 0), height = num(p['HEIGHT'], 0) || (width > 0 ? size : 0);
+  if (cut && width > 0) text = wrapText(text, width, 1, (t) => ctx.measureText(t).width)[0] ?? text;
   const lines = text.split('\n').map((t) => ({ t, m: ink(ctx, t) }));
   const first = lines[0].m, lineHeight = first.asc + first.desc;
   const wide = Math.max(...lines.map((l) => l.m.advance));
@@ -122,7 +114,8 @@ export function drawText(s: Scene, p: Props, text: string, color?: string, cell?
     const w = Math.max(wide, ctx.measureText(cell).width), left = Math.round(h0 === 'm' ? x - w / 2 : h0 === 'r' ? x - w : x);
     seen = { ...seen, x: left, w: Math.max(1, Math.round(left + w) - left) };
   }
-  box.ink = fixed ? trimmed(slot, seen) : seen;
+  // Com largura definida, a área reservada é a medida do item.
+  if (!fixed) box.ink = seen;
   ctx.save();
   if (!(p['TRANSPARENT'] ?? s.transparent)) { ctx.beginPath(); ctx.rect(box.x, box.y, box.w, box.h); ctx.clip(); }
   // Com casas decimais (que o original não tem) a caixa cresce: a parte vazia dela não pode apagar o vizinho.
@@ -282,6 +275,19 @@ export function drawShape(s: Scene, p: Props): Box {
   ctx.fill();
   const border = num(p['BORDER_WIDTH'], 0);
   if (border) { ctx.clip(); ctx.strokeStyle = css(p['BORDER_COLOR']); ctx.lineWidth = border * 2; ctx.stroke(); }
+  ctx.restore();
+  return b;
+}
+/** Lugar da capa enquanto nada toca: um quadro escuro com uma nota. */
+export function drawNoCover(s: Scene, p: Props): Box {
+  const { ctx } = s, b = drawShape(s, { ...p, KIND: 'rect', COLOR: '44, 48, 58' }), u = Math.min(b.w, b.h) / 10, x = b.x + b.w / 2, y = b.y + b.h / 2;
+  ctx.save();
+  ctx.fillStyle = 'rgb(140,148,165)';
+  ctx.beginPath();
+  ctx.ellipse(x - u, y + u * 1.6, u, u * 0.75, 0, 0, 7);
+  ctx.rect(x - u * 0.35, y - u * 2.2, u * 0.35, u * 3.8);
+  ctx.rect(x - u * 0.35, y - u * 2.2, u * 1.9, u * 0.8);
+  ctx.fill();
   ctx.restore();
   return b;
 }

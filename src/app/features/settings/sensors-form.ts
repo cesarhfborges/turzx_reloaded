@@ -70,7 +70,7 @@ export class SensorsForm {
   protected readonly missing = computed(() => this.libs().filter((l) => l.canInstall && !l.optional));
   protected readonly readings = computed(() => {
     const s = this.snap(), locale = this.state.info().locale;
-    return SENSORS.map((d) => ({ id: d.id, label: `${CATEGORIES[d.category].label} · ${d.label}`, text: readSensor(d.id, s, {}, locale, false).text?.trim() ?? null }));
+    return SENSORS.map((d) => ({ id: d.id, label: `${CATEGORIES[d.category].label} · ${d.label}`, text: readSensor(d.id, s, {}, locale, false).text?.trim() || null }));
   });
   protected readonly custom = signal<CustomSensor[]>(this.state.settings().customSensors);
   protected readonly customChanged = computed(() => JSON.stringify(this.custom()) !== JSON.stringify(this.state.settings().customSensors));

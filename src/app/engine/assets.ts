@@ -94,6 +94,18 @@ export class AssetStore {
     }
     return e as { value: T | null; error: boolean };
   }
+  /** Capa da música: guarda só a atual. */
+  cover(url: string): ImageBitmap | null {
+    if (url !== this.coverUrl) {
+      this.coverUrl = url;
+      if (url) fetch(url).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(url)))).then((b) => createImageBitmap(b)).catch(() => null)
+        .then((i) => { if (this.coverUrl !== url) { i?.close(); return; } this.coverImage?.close(); this.coverImage = i; this.changed(); });
+      else { this.coverImage?.close(); this.coverImage = null; }
+    }
+    return this.coverImage;
+  }
+  private coverUrl = '';
+  private coverImage: ImageBitmap | null = null;
   get pending(): boolean { return [...this.items.values()].some((e) => !e.value && !e.error); }
   image(file: string) { return this.load('image', file, (b) => createImageBitmap(b)); }
   animation(file: string, w: number, h: number) { return this.load('gif', file, (b) => decodeAnimation(b, w, h)); }

@@ -12,7 +12,7 @@ import { themeUrl } from '../../engine/assets';
 import { MarketSearch, sameAsset } from '../settings/market-form';
 import { EditorStore } from './editor-store';
 
-type What = 'data' | 'market' | 'STATIC_TEXT' | 'IMAGE' | 'GIF' | 'VIDEO' | 'SHAPE';
+type What = 'data' | 'market' | 'STATIC_TEXT' | 'IMAGE' | 'GIF' | 'VIDEO' | 'SHAPE' | 'COVER';
 const NEW = '+novo';
 
 /** Adicionar itens: um dado pode entrar de várias formas de uma vez (texto, barra, medidor, gráfico), já em um grupo. */
@@ -54,7 +54,7 @@ const NEW = '+novo';
     </p-dialog>
   `,
   styles: `
-    .tiles { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-bottom: 16px } .tiles button { display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 11px 2px; font-size: 12px }
+    .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 16px } .tiles button { display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 11px 2px; font-size: 12px }
     .tiles button, .ways button, .chip { border: 1px solid var(--line); border-radius: 6px; background: var(--control); color: inherit; cursor: pointer } .tiles button:hover, .ways button:hover, .chip:hover { border-color: var(--accent) } .tiles .on, .ways .on { border-color: var(--accent); background: light-dark(#e3effa, #17394b) }
     .ways { display: flex; flex-wrap: wrap; gap: 6px } .ways button { display: flex; align-items: center; gap: 6px; padding: 7px 10px; font-size: 13px } .form { margin-top: 12px } .mine { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px } .chip { padding: 3px 10px } .note { font-size: 12px }
   `,
@@ -69,8 +69,8 @@ export class AddDialog {
   protected readonly label = TYPE_LABEL;
   protected readonly metrics = MARKET_METRICS;
   protected readonly kinds: { id: What; label: string; icon: string }[] = [
-    { id: 'data', label: 'Dado do PC', icon: 'pi-microchip' }, { id: 'market', label: 'Cripto / ação', icon: 'pi-bitcoin' }, { id: 'STATIC_TEXT', label: 'Texto fixo', icon: 'pi-align-left' },
-    { id: 'IMAGE', label: 'Imagem', icon: 'pi-image' }, { id: 'GIF', label: 'GIF', icon: 'pi-images' }, { id: 'VIDEO', label: 'Vídeo', icon: 'pi-video' }, { id: 'SHAPE', label: 'Forma', icon: 'pi-stop' },
+    { id: 'data', label: 'Dado ou música', icon: 'pi-microchip' }, { id: 'market', label: 'Cripto / ação', icon: 'pi-bitcoin' }, { id: 'STATIC_TEXT', label: 'Texto fixo', icon: 'pi-align-left' },
+    { id: 'IMAGE', label: 'Imagem', icon: 'pi-image' }, { id: 'GIF', label: 'GIF', icon: 'pi-images' }, { id: 'VIDEO', label: 'Vídeo', icon: 'pi-video' }, { id: 'SHAPE', label: 'Forma', icon: 'pi-stop' }, { id: 'COVER', label: 'Capa da música', icon: 'pi-headphones' },
   ];
   protected readonly what = signal<What>('data');
   protected readonly source = signal('CPU.PERCENTAGE');
@@ -103,9 +103,9 @@ export class AddDialog {
       if (!file) return;
       list = [{ type, name: file.replace(/\.\w+$/, ''), props: { PATH: file, ...(await this.fit(type, file)) } }];
     } else {
-      const type = what as 'STATIC_TEXT' | 'SHAPE', props = defaultProps(type, m);
+      const type = what as 'STATIC_TEXT' | 'SHAPE' | 'COVER', props = defaultProps(type, m);
       if (type === 'STATIC_TEXT') props['TEXT'] = this.text() || 'Texto';
-      list = [{ type, name: type === 'SHAPE' ? 'FORMA' : this.text(), props }];
+      list = [{ type, name: type === 'SHAPE' ? 'FORMA' : type === 'COVER' ? 'CAPA' : this.text(), props }];
     }
     let start = this.st.text(), group: string | undefined = this.group() || undefined;
     if (group === NEW) { const r = addGroup(start, this.groupName().trim()); start = r.text; group = r.id; }

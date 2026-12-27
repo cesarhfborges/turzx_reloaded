@@ -2,16 +2,17 @@
 author: "@RussNelson"
 
 display:
-  DISPLAY_ORIENTATION: landscape
+  DISPLAY_ORIENTATION: portrait
   DISPLAY_RGB_LED: 255, 0, 0
+  DISPLAY_SIZE: 3.5"
 
 static_images:
   BACKGROUND:
-    PATH: background.png
+    PATH: fundo.png
     X: 0
     Y: 0
-    WIDTH: 480
-    HEIGHT: 320
+    WIDTH: 320
+    HEIGHT: 480
 
 STATS:
   DATE:
@@ -19,22 +20,89 @@ STATS:
     DAY:
       TEXT:
         SHOW: True
-        X: 10
-        Y: 32
+        X: 0
+        Y: 54
         FONT: roboto/Roboto-Bold.ttf
-        FONT_SIZE: 80
+        FONT_SIZE: 33
         FONT_COLOR: 200, 200, 200
         BACKGROUND_COLOR: 0, 0, 0
-        WIDTH: 460
+        WIDTH: 320
         ANCHOR: mm
+        HEIGHT: 36
+        ALIGN: center
     HOUR:
       TEXT:
         SHOW: True
-        X: 10
-        Y: 176
+        X: 21
+        Y: 149
         FONT: roboto/Roboto-Bold.ttf
-        FONT_SIZE: 80
+        FONT_SIZE: 53
         FONT_COLOR: 200, 200, 200
         BACKGROUND_COLOR: 50, 0, 0
-        WIDTH: 460
+        WIDTH: 228
         ANCHOR: mm
+        HEIGHT: 52
+        TRANSPARENT: True
+        LOCKED: True
+  CPU:
+    PERCENTAGE:
+      INTERVAL: 1
+      LINE_GRAPH:
+        SHOW: True
+        X: 0
+        Y: 257
+        WIDTH: 320
+        HEIGHT: 129
+        MIN_VALUE: 0
+        MAX_VALUE: 100
+        HISTORY_SIZE: 30
+        AUTOSCALE: False
+        LINE_COLOR: 87, 200, 255
+        LINE_WIDTH: 2
+        AXIS: True
+        BACKGROUND_IMAGE: fundo.png
+
+groups:
+  dados:
+    NAME: Dados
+    ITEMS:
+      - STATS/CPU/PERCENTAGE/LINE_GRAPH
+  background:
+    ITEMS: [ items/FORMA ]
+  multimidia:
+    NAME: Multimidia
+    ITEMS:
+      - items/CAPA
+
+items:
+  FORMA:
+    TYPE: SHAPE
+    X: 0
+    Y: 108
+    WIDTH: 320
+    HEIGHT: 45
+    COLOR: 87, 200, 255
+    OPACITY: 100
+    RADIUS: 8
+  CAPA:
+    TYPE: COVER
+    X: 0
+    Y: 389
+    WIDTH: 61
+    HEIGHT: 49
+    FIT: cover
+    RADIUS: 8
+  MUSIC_TITLE_TEXT:
+    TYPE: TEXT
+    SOURCE: MUSIC.TITLE
+    INTERVAL: 1
+    SHOW: True
+    SHOW_UNIT: True
+    X: 62
+    Y: 389
+    FONT: roboto/Roboto-Bold.ttf
+    FONT_SIZE: 20
+    FONT_COLOR: 255, 255, 255
+    WIDTH: 256
+    HEIGHT: 23
+    BACKGROUND_IMAGE: fundo.png

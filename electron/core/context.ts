@@ -1,5 +1,6 @@
 import type { EventEmitter } from 'node:events';
 import type { AppSettings, IpcApi, IpcEvents } from '../../shared/types.ts';
+import { MULTIMEDIA } from '../../shared/multimedia.ts';
 import type { ConfigStore, SettingsStore } from './stores.ts';
 
 export interface Paths { root: string; data: string }
@@ -23,5 +24,5 @@ export interface AppModule {
 }
 export const DEFAULT_SETTINGS: AppSettings = {
   appearance: 'auto', mock: true, autostart: false, closeToTray: false, resDir: '',
-  groups: [], activeGroup: '', customSensors: [], market: [],
+  groups: [], activeGroup: '', customSensors: [], market: [], multimedia: MULTIMEDIA,
 };

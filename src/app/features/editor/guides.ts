@@ -6,6 +6,8 @@ export interface Guide { side: 'start' | 'center' | 'end'; at: number; matches: 
 const SIDES = ['start', 'center', 'end'] as const;
 export interface Guides { vertical: Guide[]; horizontal: Guide[]; matched: Box[] }
 
+/** O tamanho de um item no editor: a área inteira que ele reserva ou, em um texto sem largura definida, as letras. */
+export const extent = (b: Box): Box => b.ink ?? b;
 /** O retângulo que envolve todos. */
 export function around(boxes: Box[]): Box | null {
   if (!boxes.length) return null;
@@ -32,6 +34,21 @@ export function guidesFor(selected: Box | null, others: { id: string; box: Box }
   };
   const vertical = axis((b) => stops(b.x, b.w)), horizontal = axis((b) => stops(b.y, b.h));
   return { vertical, horizontal, matched: others.filter((o) => hit.has(o.id)).map((o) => o.box) };
+}
+
+/**
+ * Ímã: quanto falta andar para encostar no alinhamento mais próximo, ou 0 se nada estiver ao alcance.
+ * Vale o mesmo lado de outro item, e também as bordas e o meio da tela.
+ */
+export function snapTo(moving: Box, targets: Box[], reach: number): { dx: number; dy: number } {
+  const axis = (pick: (b: Box) => number[]): number => {
+    const mine = pick(moving);
+    let best = Infinity;
+    for (const t of targets) pick(t).forEach((v, i) => { const d = v - mine[i]; if (Math.abs(d) <= reach && Math.abs(d) < Math.abs(best)) best = d; });
+    // Meio ponto do centro de um tamanho ímpar já conta como alinhado.
+    return best === Infinity ? 0 : Math.trunc(best) || 0;
+  };
+  return { dx: axis((b) => stops(b.x, b.w)), dy: axis((b) => stops(b.y, b.h)) };
 }
 
 /** Pontos inteiros da janela para um retângulo da tela: contorno, linhas guia e vizinhos caem sempre no mesmo lugar. */

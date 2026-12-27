@@ -2,7 +2,7 @@
   "appearance": "dark",
   "mock": false,
   "autostart": false,
-  "closeToTray": false,
+  "closeToTray": true,
   "resDir": "",
   "groups": [
     {
@@ -11,7 +11,7 @@
       "kind": "panels",
       "play": "fixed",
       "seconds": 10,
-      "current": "gxewv6fd",
+      "current": "nhso52p5",
       "orientation": "portrait",
       "items": [
         {
@@ -21,10 +21,10 @@
           "theme": "HtopBash"
         },
         {
-          "id": "gxewv6fd",
+          "id": "nhso52p5",
           "enabled": true,
           "seconds": null,
-          "theme": "Investimentos"
+          "theme": "BigClock"
         }
       ]
     }
@@ -46,5 +46,69 @@
       "name": "Petróleo Brasileiro S.A. - Petrobras (São Paulo)",
       "currency": ""
     }
-  ]
+  ],
+  "multimedia": {
+    "music": true,
+    "notices": true,
+    "balloons": {
+      "notice": {
+        "on": true,
+        "layout": "strip",
+        "seconds": 6,
+        "place": "bc",
+        "margin": 0,
+        "width": 100,
+        "font": "roboto/Roboto-Regular.ttf",
+        "titleSize": 16,
+        "textSize": 14,
+        "lines": 5,
+        "background": "4, 14, 8",
+        "color": "190, 255, 205",
+        "accent": "80, 250, 123",
+        "opacity": 100,
+        "radius": 0,
+        "showApp": true,
+        "showBody": true
+      },
+      "music": {
+        "on": true,
+        "layout": "screen",
+        "seconds": 6,
+        "place": "mc",
+        "margin": 0,
+        "width": 100,
+        "font": "roboto/Roboto-Regular.ttf",
+        "titleSize": 25,
+        "textSize": 17,
+        "lines": 2,
+        "background": "4, 14, 8",
+        "color": "190, 255, 205",
+        "accent": "80, 250, 123",
+        "opacity": 100,
+        "radius": 0,
+        "showApp": true,
+        "showBody": true
+      },
+      "volume": {
+        "on": true,
+        "layout": "steps",
+        "seconds": 2,
+        "place": "bc",
+        "margin": 14,
+        "width": 88,
+        "font": "roboto/Roboto-Regular.ttf",
+        "titleSize": 24,
+        "textSize": 14,
+        "lines": 2,
+        "background": "4, 14, 8",
+        "color": "190, 255, 205",
+        "accent": "80, 250, 123",
+        "opacity": 100,
+        "radius": 12,
+        "showApp": true,
+        "showBody": true
+      }
+    },
+    "ignore": []
+  }
 }

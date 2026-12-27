@@ -2,7 +2,7 @@
  * Catálogo de fontes de dados e das posições ("slots") que elas ocupam num theme.yaml clássico.
  * Para acrescentar um dado novo ao app, inclua-o em SENSORS e faça o módulo de sensores publicar o valor.
  */
-export type ItemType = 'TEXT' | 'GRAPH' | 'RADIAL' | 'LINE_GRAPH' | 'STATIC_TEXT' | 'IMAGE' | 'GIF' | 'VIDEO' | 'SHAPE';
+export type ItemType = 'TEXT' | 'GRAPH' | 'RADIAL' | 'LINE_GRAPH' | 'STATIC_TEXT' | 'IMAGE' | 'GIF' | 'VIDEO' | 'SHAPE' | 'COVER';
 export const DATA_TYPES: ItemType[] = ['TEXT', 'GRAPH', 'RADIAL', 'LINE_GRAPH'];
 
 export type Format = 'int' | 'fixed2' | 'bytes' | 'rate' | 'text' | 'money' | 'change';
@@ -25,6 +25,7 @@ export const CATEGORIES: Record<string, { label: string; icon: string }> = {
   weather: { label: 'Clima', icon: 'pi-cloud' },
   ping: { label: 'Ping', icon: 'pi-arrow-right-arrow-left' },
   market: { label: 'Cripto e ações', icon: 'pi-bitcoin' },
+  music: { label: 'Música e volume', icon: 'pi-headphones' },
   custom: { label: 'Personalizados', icon: 'pi-sliders-h' },
   texts: { label: 'Textos fixos', icon: 'pi-align-left' },
   media: { label: 'Mídia e formas', icon: 'pi-images' },
@@ -73,6 +74,13 @@ export const SENSORS: SensorDef[] = [
   s('WEATHER.UPDATE_TIME', 'Hora da atualização', 'weather', 'text', '', 0, 100, true),
   s('WEATHER.WEATHER_DESCRIPTION', 'Descrição do clima', 'weather', 'text', '', 0, 100, true),
   s('PING', 'Ping', 'ping', 'int', 'ms', 6, 200),
+  s('MUSIC.TITLE', 'Título da música', 'music', 'text', '', 0, 100, true),
+  s('MUSIC.ARTIST', 'Artista', 'music', 'text', '', 0, 100, true),
+  s('MUSIC.ALBUM', 'Álbum', 'music', 'text', '', 0, 100, true),
+  s('MUSIC.STATUS', 'Tocando ou em pausa', 'music', 'text', '', 0, 100, true),
+  s('MUSIC.TIME', 'Tempo da música', 'music', 'text', '', 0, 100, true),
+  s('MUSIC.PROGRESS', 'Progresso da música', 'music', 'int', '%', 3),
+  s('MUSIC.VOLUME', 'Volume do computador', 'music', 'int', '%', 3),
 ];
 const SENSOR_MAP = new Map(SENSORS.map((d) => [d.id, d]));
 

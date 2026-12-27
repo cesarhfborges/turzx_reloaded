@@ -1,11 +1,7 @@
 import assert from 'node:assert/strict';
-import { register } from 'node:module';
 import { test } from 'node:test';
-import { around, guidesFor, linePlace, onScreen, rulerTicks } from '../src/app/features/editor/guides.ts';
+import { around, extent, guidesFor, linePlace, onScreen, rulerTicks, snapTo } from '../src/app/features/editor/guides.ts';
 
-const shared = new URL('../shared/', import.meta.url).href;
-register('data:text/javascript,' + encodeURIComponent(`export const resolve = (s, c, n) => n(s.startsWith('@shared/') ? '${shared}' + s.slice(8) + '.ts' : s, c);`));
-const { trimmed } = await import('../src/app/engine/draw.ts');
 
 const sel = { x: 10, y: 20, w: 40, h: 10 };
 
@@ -54,16 +50,19 @@ test('a régua numera no intervalo pedido e não amontoa números', () => {
   }
 });
 
-test('a sobra vazia de um texto com largura reservada não conta como alinhamento', () => {
-  const slot = { x: 14, y: 438, w: 200, h: 12 };
-  // A letra começa 1 ponto depois da área (folga da fonte): o lado esquerdo continua valendo.
-  const seen = trimmed(slot, { x: 15, y: 438, w: 140, h: 10 });
-  assert.deepEqual(seen, { x: 14, y: 438, w: 141, h: 12 });
-  const edge = guidesFor({ x: 154, y: 100, w: 60, h: 10 }, [{ id: 'data', box: seen }], 'edges');
-  assert.deepEqual(edge.matched, []);
-  // Alinhado à direita, quem sobra é o lado esquerdo.
-  assert.deepEqual(trimmed(slot, { x: 74, y: 438, w: 140, h: 12 }), { x: 74, y: 438, w: 140, h: 12 });
-  // Um texto maior que a área é cortado por ela.
-  assert.deepEqual(trimmed(slot, { x: 10, y: 430, w: 300, h: 30 }), slot);
-  assert.deepEqual(trimmed(slot, undefined), slot);
+test('a medida de um item é a mesma com ele escolhido ou como vizinho', () => {
+  const hora = { x: 0, y: 180, w: 320, h: 50 }, data = { x: 0, y: 60, w: 320, h: 34 };
+  // Texto com largura definida: vale a área toda, e as duas áreas se alinham dos dois lados.
+  assert.deepEqual(extent(data), data);
+  const g = guidesFor(extent(hora), [{ id: 'data', box: extent(data) }], 'edges');
+  assert.deepEqual(g.matched, [data]);
+  assert.deepEqual(g.vertical.map((l) => l.matches), [['data'], ['data']]);
+  // Sem largura definida, valem as letras.
+  assert.deepEqual(extent({ ...data, ink: { x: 20, y: 65, w: 200, h: 25 } }), { x: 20, y: 65, w: 200, h: 25 });
+});
+test('o ímã leva ao alinhamento mais próximo e só dentro do alcance', () => {
+  const other = { x: 100, y: 100, w: 50, h: 20 };
+  assert.deepEqual(snapTo({ x: 104, y: 300, w: 30, h: 10 }, [other], 6), { dx: -4, dy: 0 });
+  assert.deepEqual(snapTo({ x: 113, y: 97, w: 30, h: 10 }, [other], 6), { dx: -3, dy: 3 });
+  assert.deepEqual(snapTo({ x: 130, y: 300, w: 200, h: 10 }, [other], 6), { dx: 0, dy: 0 });
 });

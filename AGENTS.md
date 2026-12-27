@@ -18,7 +18,7 @@ Monitor de sistema e editor de telas para displays USB-C. Angular 21, PrimeNG 21
 | `electron/modules` | Um arquivo por recurso: sensores, mercado, clima, temas, mídia, display |
 | `electron/drivers` | Comunicação com cada modelo de display |
 | `src/app/engine` | Desenho das telas |
-| `src/app/features` | Páginas: Painel, Grupos, Temas, Editor, Configurações |
+| `src/app/features` | Páginas: Painel, Grupos, Temas, Multimídia, Editor, Configurações |
 
 O conceito central é o **grupo** (`shared/groups.ts`): painéis ou player de mídia. O Painel só escolhe o grupo e como ele toca. Configurações de display e de monitoramento ficam apenas em Configurações.
 
@@ -29,7 +29,13 @@ O conceito central é o **grupo** (`shared/groups.ts`): painéis ou player de m�
 - **Recurso do processo principal:** implemente `AppModule` (`electron/core/context.ts`), inclua em `electron/modules/index.ts` e declare os canais em `IpcApi` (`shared/types.ts`).
 - **Sensor:** descreva-o em `shared/catalog.ts` e entregue o valor em um módulo. Ele aparece sozinho como origem de dados no editor.
 - **Algo que se edita e se salva:** registre em `Unsaved.watch()` (`src/app/core/unsaved.ts`). Fechar a janela, sair do app ou trocar de página passa a perguntar entre salvar, descartar e continuar. Nunca recupere rascunhos depois de fechar.
-- **Auxílio visual do editor (régua, linhas guia):** a conta fica em `src/app/features/editor/guides.ts` (com testes) e as opções em `aids.ts`. São preferências do editor e nunca vão para o tema.
+- **Auxílio visual do editor (régua, linhas guia, ímã):** a conta fica em `src/app/features/editor/guides.ts` (com testes) e as opções em `aids.ts`, tudo atrás de um botão só com ícone. São preferências do editor e nunca vão para o tema. O tamanho de um item sai sempre de `extent()`: escolhido ou vizinho, a medida é a mesma.
+- **Opção de um tipo de item:** uma linha em `src/app/features/editor/schema.ts`. Com vários itens escolhidos, `commonSections()` mostra só as que todos têm.
+- **Cadeado e cor conforme o valor:** ficam no tema como `LOCKED` e `COLOR_STEPS` (`shared/steps.ts`); o programa original ignora os dois.
+- **Música, volume e avisos:** `electron/modules/multimedia.ts` e `music.ts` conversam com o sistema pelo `busctl` (`electron/core/user-bus.ts`). Nada é lido sem a permissão em Configurações > Multimídia, e os avisos nunca são gravados. Fila, tempo e testes das notificações ficam em `src/app/core/balloons.ts`.
+- **Layout ou tema de cor das notificações:** descreva-o em `LAYOUTS` ou `SKINS` (`shared/multimedia.ts`); cada layout também precisa de um desenho em `DRAWINGS` (`src/app/engine/balloon.ts`, há teste). Avisos, música e volume têm layouts e ajustes separados.
+- **Abrir com o computador:** `electron/modules/startup.ts` grava só o próprio arquivo de início; `--hidden` abre direto na bandeja.
+- **Divisórias do editor:** a linha que se arrasta é `src/app/shared/divider.ts`; larguras, mínimos e o ajuste à janela ficam em `src/app/features/editor/panes.ts` (com testes). São preferências do editor, uma por modo.
 - **Unidade de um dado:** `shared/units.ts` diz quais unidades, casas e sufixo servem para cada sensor; um sensor novo precisa entrar em `MEASURES` (há teste). No tema ficam `UNIT` e `DECIMALS`, que o programa original ignora.
 - **Pacotes de temas:** `shared/theme-pack.ts` entende os arranjos de `.zip` que a comunidade publica; `electron/modules/theme-share.ts` lê e grava. Nunca substitui tema nem fonte existente.
 - **Display:** estenda `SerialDriver` e acrescente um caso em `tests/drivers.test.ts`.
@@ -50,5 +56,6 @@ O conceito central é o **grupo** (`shared/groups.ts`): painéis ou player de m�
 ## Limites conhecidos
 
 - As cotações vêm do CoinGecko e do Yahoo Finance; o do Yahoo não é um serviço oficial e pode mudar.
+- Música, volume e avisos funcionam só no Linux. Foram testados com um tocador e avisos de mentira, em um barramento separado.
 - FPS não tem fonte no Linux. O clima precisa de uma chave do OpenWeatherMap.
 - Os displays seriais foram conferidos byte a byte com uma porta falsa, não com o aparelho. Os modelos ligados direto por USB e as versões para Windows e macOS não foram testados.

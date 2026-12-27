@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, linkedSignal, signal, untracked } from '@angular/core';
+import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, input, linkedSignal, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { Button } from 'primeng/button';
@@ -8,21 +8,23 @@ import { AppState } from '../../core/app-state';
 import { Groups } from '../../core/groups';
 import { Player } from '../../core/player';
 import { Unsaved } from '../../core/unsaved';
+import { Divider } from '../../shared/divider';
 import { AddDialog } from './add-dialog';
 import { CodePane } from './code-pane';
 import { EditorStore } from './editor-store';
 import { Inspector } from './inspector';
+import { fitPanes, type Pane, type Panes, PANES, resizePane, type View } from './panes';
 import { Stage } from './stage';
 import { Tree } from './tree';
 
-type View = 'visual' | 'split' | 'code';
+const WIDTHS = 'editor:larguras';
 const ARROWS: Record<string, [number, number]> = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
 
 /** Terceiro passo: editar uma tela do grupo ou um tema da lista, com o mouse, pelos campos ou pelo código. */
 @Component({
   selector: 'app-editor',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AddDialog, Button, CodePane, FormsModule, Inspector, RouterLink, Select, SelectButton, Stage, Tree],
+  imports: [AddDialog, Button, CodePane, Divider, FormsModule, Inspector, RouterLink, Select, SelectButton, Stage, Tree],
   providers: [EditorStore],
   host: { '(document:keydown)': 'key($event)' },
   template: `
@@ -42,19 +44,27 @@ const ARROWS: Record<string, [number, number]> = { ArrowUp: [0, -1], ArrowDown: 
     </div>
     @if (st.parsed().error; as e) { @if (st.name()) { <p class="alert" role="alert"><i class="pi pi-exclamation-triangle"></i> Linha {{ st.parsed().line }}: {{ e }} A prévia mostra a última versão sem erro.</p> } }
     @else if (st.problems().length) { <p class="alert soft ellipsis" [title]="st.problems().join('\\n')"><i class="pi pi-info-circle"></i> {{ st.problems().join(' · ') }}</p> }
-    <div class="body" [class]="view()">
-      @if (view() !== 'code') { <app-tree (add)="ask($event)" /> }
-      @if (view() !== 'visual' && st.name()) { <app-code-pane /> }
+    <div class="body" [style.grid-template-columns]="columns()">
+      @if (view() !== 'code') {
+        <app-tree (add)="ask($event)" />
+        <app-divider label="Largura da lista de itens" [value]="fit().tree" (begin)="hold()" (moved)="pull('tree', $event)" (back)="reset('tree')" />
+      }
+      @if (view() !== 'visual') {
+        @if (st.name()) { <app-code-pane /> } @else { <span></span> }
+        <app-divider label="Largura do código" [value]="fit().code" (begin)="hold()" (moved)="pull('code', $event)" (back)="reset('code')" />
+      }
       <app-stage />
-      @if (view() !== 'code') { <app-inspector /> }
+      @if (view() !== 'code') {
+        <app-divider label="Largura das propriedades" [value]="fit().side" (begin)="hold()" (moved)="pull('side', -$event)" (back)="reset('side')" />
+        <app-inspector />
+      }
     </div>
     <app-add-dialog [(open)]="adding" [into]="into()" />
   `,
   styles: `
-    :host { display: flex; flex-direction: column } .bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px 8px 20px; border-bottom: 1px solid var(--line) } nav { display: flex; align-items: center; gap: 5px; white-space: nowrap } .which { width: 200px }
+    :host { display: flex; flex-direction: column } .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px 8px 20px; border-bottom: 1px solid var(--line) } nav { display: flex; align-items: center; gap: 5px; white-space: nowrap } .which { width: 200px }
     .alert { padding: 7px 14px; background: light-dark(#fde7e9, #442726); color: var(--bad) } .alert.soft { background: var(--panel); color: var(--muted); font-size: 12px }
-    .body { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) } .body > * { border-right: 1px solid var(--line) } .body > :last-child { border-right: 0 }
-    .visual { grid-template-columns: 260px minmax(0, 1fr) 330px } .split { grid-template-columns: 210px minmax(0, 1.2fr) minmax(0, 1fr) 310px } .code { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) }
+    .body { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) }
   `,
 })
 export class Editor {
@@ -75,7 +85,32 @@ export class Editor {
   protected readonly view = signal<View>((localStorage.getItem('editor:modo') as View | null) ?? 'visual');
   protected readonly adding = signal(false);
   protected readonly into = signal('');
-  constructor() { effect(() => { const name = this.theme(); untracked(() => { if (name !== this.st.name()) void this.st.open(name); }); }); }
+  /** Larguras escolhidas em cada modo. Ficam guardadas neste computador e nunca vão para o tema. */
+  private readonly widths = signal<Record<View, Panes>>(this.saved());
+  private readonly total = signal(innerWidth);
+  private held = PANES.visual;
+  protected readonly fit = computed(() => fitPanes(this.view(), this.widths()[this.view()], this.total()));
+  protected readonly columns = computed(() => {
+    const f = this.fit(), stage = 'minmax(0, 1fr)';
+    return this.view() === 'visual' ? `${f.tree}px 1px ${stage} 1px ${f.side}px` : this.view() === 'split' ? `${f.tree}px 1px ${f.code}px 1px ${stage} 1px ${f.side}px` : `${f.code}px 1px ${stage}`;
+  });
+  private saved(): Record<View, Panes> {
+    try {
+      const v = JSON.parse(localStorage.getItem(WIDTHS) ?? '{}');
+      return { visual: { ...PANES.visual, ...v.visual }, split: { ...PANES.split, ...v.split }, code: { ...PANES.code, ...v.code } };
+    } catch { return PANES; }
+  }
+  private setWidths(p: Panes): void { this.widths.update((w) => ({ ...w, [this.view()]: p })); }
+  protected hold(): void { this.held = this.widths()[this.view()]; }
+  protected pull(which: Pane, by: number): void { this.setWidths(resizePane(this.view(), this.held, this.total(), which, by)); }
+  protected reset(which: Pane): void { const v = this.view(); this.setWidths({ ...this.widths()[v], [which]: PANES[v][which] }); }
+  constructor() {
+    effect(() => localStorage.setItem(WIDTHS, JSON.stringify(this.widths())));
+    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement, o = new ResizeObserver(() => this.total.set(host.clientWidth || innerWidth));
+    afterNextRender(() => o.observe(host));
+    inject(DestroyRef).onDestroy(() => o.disconnect());
+    effect(() => { const name = this.theme(); untracked(() => { if (name !== this.st.name()) void this.st.open(name); }); });
+  }
   /** A tela mostrada na lista; volta atrás se a pessoa decidir continuar editando. */
   protected readonly chosen = linkedSignal(() => this.st.name());
   protected async go(name: string): Promise<void> {

@@ -25,13 +25,17 @@ import { EditorStore } from './editor-store';
               <button type="button" class="tool more" title="Adicionar a este grupo" aria-label="Adicionar a este grupo" (click)="add.emit(g.id)"><i class="pi pi-plus"></i></button>
               <button type="button" class="tool more" title="Renomear" aria-label="Renomear grupo" (click)="edit(g)"><i class="pi pi-pencil"></i></button>
               @if (g.custom) { <button type="button" class="tool more" title="Desfazer o grupo (os itens ficam)" aria-label="Desfazer o grupo" (click)="drop(g)"><i class="pi pi-times"></i></button> }
-              @if (g.elements.length) { <button type="button" class="tool" [title]="shown(g) ? 'Esconder grupo' : 'Mostrar grupo'" [attr.aria-label]="shown(g) ? 'Esconder grupo' : 'Mostrar grupo'" (click)="st.visible(g.elements, !shown(g))"><i class="pi" [class]="shown(g) ? 'pi-eye' : 'pi-eye-slash'"></i></button> }
+              @if (g.elements.length) {
+                <button type="button" class="tool" [class.held]="held(g)" [title]="held(g) ? 'Destravar grupo' : 'Travar grupo'" [attr.aria-label]="(held(g) ? 'Destravar grupo ' : 'Travar grupo ') + g.name" [attr.aria-pressed]="held(g)" (click)="st.lock(g.elements, !held(g))"><i class="pi" [class]="held(g) ? 'pi-lock' : 'pi-lock-open'"></i></button>
+                <button type="button" class="tool" [title]="shown(g) ? 'Esconder grupo' : 'Mostrar grupo'" [attr.aria-label]="shown(g) ? 'Esconder grupo' : 'Mostrar grupo'" (click)="st.visible(g.elements, !shown(g))"><i class="pi" [class]="shown(g) ? 'pi-eye' : 'pi-eye-slash'"></i></button>
+              }
             }
           </div>
           @if (!closed().has(g.id)) {
             @for (e of g.elements; track e.id) {
               <div class="item" [class.on]="st.selection().includes(e.id)" [class.off]="!e.visible">
                 <button type="button" class="name grow ellipsis" [title]="e.label" (click)="st.select([e.id], $event.ctrlKey || $event.shiftKey)"><i class="pi" [class]="icon[e.type]"></i> {{ e.label }}</button>
+                <button type="button" class="tool" [class.held]="e.locked" [title]="e.locked ? 'Destravar' : 'Travar no lugar'" [attr.aria-label]="(e.locked ? 'Destravar ' : 'Travar ') + e.label" [attr.aria-pressed]="e.locked" (click)="st.lock([e], !e.locked)"><i class="pi" [class]="e.locked ? 'pi-lock' : 'pi-lock-open'"></i></button>
                 <button type="button" class="tool" [title]="e.visible ? 'Esconder' : 'Mostrar'" [attr.aria-label]="(e.visible ? 'Esconder ' : 'Mostrar ') + e.label" (click)="toggle(e)"><i class="pi" [class]="e.visible ? 'pi-eye' : 'pi-eye-slash'"></i></button>
               </div>
             } @empty { <p class="muted empty">Vazio. Use o + para pôr itens aqui.</p> }
@@ -44,7 +48,7 @@ import { EditorStore } from './editor-store';
     :host { display: flex; flex-direction: column; min-height: 0 } .head { display: flex; align-items: center; gap: 4px; padding: 10px 10px 8px 14px } .list { flex: 1; padding: 0 6px 20px }
     .group, .item { display: flex; align-items: center; border-radius: 5px; min-height: 30px } .group { margin-top: 6px; font-weight: 500 } .item { padding-left: 22px; font-size: 13px } .item:hover, .group:hover { background: light-dark(#f0f0f0, #2c2c2c) }
     .item.on { background: light-dark(#d9ebfb, #17394b) } .item.off .name { opacity: .45 } .name { border: 0; background: none; color: inherit; text-align: left; cursor: pointer; padding: 5px 4px; font-weight: inherit } .name i { color: var(--muted); font-size: 12px; margin-right: 5px }
-    .tool { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 5px } .tool:hover { color: var(--text) } .tool i { font-size: 12px } .more { display: none } .group:hover .more, .group:focus-within .more { display: block } .empty { padding: 4px 26px; font-size: 12px } input { padding: 3px 6px; min-width: 0 }
+    .tool { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 5px } .tool:hover { color: var(--text) } .tool i { font-size: 12px } .tool.held { color: var(--accent) } .item .tool:has(.pi-lock-open), .group .tool:has(.pi-lock-open) { opacity: .45 } .item:hover .tool, .group:hover .tool, .tool:focus-visible { opacity: 1 !important } .more { display: none } .group:hover .more, .group:focus-within .more { display: block } .empty { padding: 4px 26px; font-size: 12px } input { padding: 3px 6px; min-width: 0 }
   `,
 })
 export class Tree {
@@ -56,6 +60,7 @@ export class Tree {
   protected readonly naming = signal('');
   protected fold(id: string): void { this.closed.update((s) => { const n = new Set(s); if (!n.delete(id)) n.add(id); return n; }); }
   protected shown(g: ThemeGroup): boolean { return g.elements.some((e) => e.visible); }
+  protected held(g: ThemeGroup): boolean { return g.elements.every((e) => e.locked); }
   protected toggle(e: ThemeElement): void { this.st.visible([e], !e.visible); }
   protected pick(g: ThemeGroup, e: MouseEvent): void { this.st.select(g.elements.map((x) => x.id), e.ctrlKey || e.shiftKey); }
   protected edit(g: ThemeGroup): void { this.focusName(g.id); }

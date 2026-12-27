@@ -163,6 +163,7 @@ O programa original é Python em texto aberto: não há código de máquina para
 - A taxa de rede divide pelo tempo que passou de fato, não pelo intervalo pedido.
 - Antes de AM/PM vai um espaço comum, não o espaço estreito que quase nenhuma fonte tem.
 - Cada item pode escolher unidade (`UNIT`), casas (`DECIMALS`) e esconder o sufixo também em rede, clima e sensores personalizados. Sem escolha, o texto é o do original. Memória conta de 1024 em 1024 e disco de 1000 em 1000, como nele. O mínimo de caracteres vale para a parte inteira: as casas pedidas em `DECIMALS` entram por fora dele.
+- Só existem aqui: trava de item (`LOCKED`), cor conforme o valor (`COLOR_STEPS`), música e volume (`MUSIC.*`), capa da música (`COVER`) e balão de avisos. O original ignora essas chaves nos temas.
 - Apagar ao dormir vale em todos os sistemas; no original, só no Windows.
 
 ## Medido

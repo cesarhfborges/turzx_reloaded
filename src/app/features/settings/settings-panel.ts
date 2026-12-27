@@ -4,12 +4,13 @@ import { Tab, TabList, TabPanel, TabPanels, Tabs } from 'primeng/tabs';
 import { AppState } from '../../core/app-state';
 import { DisplayForm, GeneralForm, MonitorForm, WeatherForm } from './config-forms';
 import { MarketForm } from './market-form';
+import { MultimediaForm } from './multimedia-form';
 import { SensorsForm } from './sensors-form';
 
 @Component({
   selector: 'app-settings-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Button, DisplayForm, GeneralForm, MarketForm, MonitorForm, SensorsForm, Tab, TabList, TabPanel, TabPanels, Tabs, WeatherForm],
+  imports: [Button, DisplayForm, GeneralForm, MarketForm, MonitorForm, MultimediaForm, SensorsForm, Tab, TabList, TabPanel, TabPanels, Tabs, WeatherForm],
   template: `
     <p-tabs [value]="state.settingsTab()" (valueChange)="state.settingsTab.set('' + $event)" [lazy]="true" [scrollable]="true">
       <p-tablist>
@@ -19,6 +20,7 @@ import { SensorsForm } from './sensors-form';
         <p-tabpanel value="display"><app-display-form /></p-tabpanel>
         <p-tabpanel value="monitor"><app-monitor-form /></p-tabpanel>
         <p-tabpanel value="sensores"><app-sensors-form /></p-tabpanel>
+        <p-tabpanel value="multimidia"><app-multimedia-form /></p-tabpanel>
         <p-tabpanel value="mercado"><app-market-form /></p-tabpanel>
         <p-tabpanel value="clima"><app-weather-form /></p-tabpanel>
         <p-tabpanel value="geral"><app-general-form /></p-tabpanel>
@@ -45,7 +47,7 @@ export class SettingsPanel {
   protected readonly tabs = [
     { id: 'geral', label: 'Geral', icon: 'pi-sliders-h' }, { id: 'display', label: 'Display', icon: 'pi-desktop' },
     { id: 'monitor', label: 'Monitor do sistema', icon: 'pi-chart-bar' }, { id: 'sensores', label: 'Sensores', icon: 'pi-microchip' },
-    { id: 'mercado', label: 'Cripto e ações', icon: 'pi-bitcoin' }, { id: 'clima', label: 'Clima e ping', icon: 'pi-cloud' },
+    { id: 'multimidia', label: 'Multimídia', icon: 'pi-headphones' }, { id: 'mercado', label: 'Cripto e ações', icon: 'pi-bitcoin' }, { id: 'clima', label: 'Clima e ping', icon: 'pi-cloud' },
   ];
   protected async save(): Promise<void> { if (await this.state.saveDraft()) this.closed.emit(); }
 }

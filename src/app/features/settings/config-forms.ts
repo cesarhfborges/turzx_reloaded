@@ -7,7 +7,7 @@ import { Slider } from 'primeng/slider';
 import { ToggleSwitch } from 'primeng/toggleswitch';
 import { Tooltip } from 'primeng/tooltip';
 import { HW_SENSORS, modelOf, MODELS, revisionOf, sizeFromTheme, sizesOf, themeSizesFor, WEATHER_LANGS, WEATHER_UNITS } from '@shared/models';
-import type { GeoPlace } from '@shared/types';
+import type { GeoPlace, StartupInfo } from '@shared/types';
 import { AppState } from '../../core/app-state';
 import { invoke } from '../../core/desktop';
 
@@ -164,6 +164,10 @@ export class WeatherForm {
     <div class="form">
       <label for="look">Aparência</label>
       <p-select inputId="look" [options]="looks" optionLabel="label" optionValue="value" [ngModel]="s().appearance" (ngModelChange)="state.saveSettings({ appearance: $event })" appendTo="body" />
+      <span>Abrir junto com o computador</span>
+      <div><p-toggleswitch ariaLabel="Abrir junto com o computador" [ngModel]="startup()?.on ?? false" [disabled]="!startup()" (ngModelChange)="boot($event)" /></div>
+      <p class="wide muted">O app abre já minimizado na bandeja, ao lado do relógio. Para as telas aparecerem sozinhas, deixe ligada também a opção abaixo.</p>
+      @if (startup()?.rival; as r) { <p class="wide warn">Outro programa de display também abre com o computador: "{{ r }}". Os dois não podem usar o mesmo display ao mesmo tempo. Se for usar este app, desligue o outro nos Aplicativos de Sessão do sistema.</p> }
       <span>Ligar o display ao abrir o app</span>
       <p-toggleswitch ariaLabel="Ligar o display ao abrir o app" [ngModel]="s().autostart" (ngModelChange)="state.saveSettings({ autostart: $event })" />
       <span>Fechar a janela mantém o app na bandeja</span>
@@ -183,5 +187,11 @@ export class GeneralForm {
   protected readonly s = this.state.settings;
   protected readonly d = this.state.draft;
   protected readonly looks = [{ value: 'auto', label: 'Automática (segue o sistema)' }, { value: 'light', label: 'Clara' }, { value: 'dark', label: 'Escura' }];
+  protected readonly startup = signal<StartupInfo | null>(null);
+  constructor() { void this.state.attempt(() => invoke('startup:get')).then((s) => this.startup.set(s)); }
+  protected async boot(on: boolean): Promise<void> {
+    const s = await this.state.attempt(() => invoke('startup:set', on));
+    this.startup.set(s ?? (await invoke('startup:get')));
+  }
   protected async choose(): Promise<void> { const dir = await invoke('system:chooseFolder'); if (dir) await this.state.saveSettings({ resDir: dir }); }
 }

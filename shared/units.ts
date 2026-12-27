@@ -67,6 +67,7 @@ export const MEASURES: Record<string, Measure> = {
   'DATE.DAY': none, 'DATE.HOUR': none, 'UPTIME.SECONDS': uptime, 'UPTIME.FORMATTED': none,
   'WEATHER.TEMPERATURE': outside, 'WEATHER.TEMPERATURE_FELT': outside, 'WEATHER.HUMIDITY': one('%', 1), 'WEATHER.UPDATE_TIME': none, 'WEATHER.WEATHER_DESCRIPTION': none,
   PING: one('ms', 2),
+  ...Object.fromEntries(['TITLE', 'ARTIST', 'ALBUM', 'STATUS', 'TIME'].map((k) => [`MUSIC.${k}`, none])), 'MUSIC.PROGRESS': one('%', 1), 'MUSIC.VOLUME': one('%', 0),
 };
 export function measureOf(sensor: string): Measure {
   const m = parseMarket(sensor);

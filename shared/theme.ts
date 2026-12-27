@@ -11,6 +11,8 @@ export type Props = Record<string, any>;
 export interface ThemeElement {
   id: string; path: YamlPath; type: ItemType; sensor: string; label: string; visible: boolean;
   interval: number; intervalPath: YamlPath | null; props: Props; extra: boolean; back: boolean; group: string;
+  /** Travado no editor: não anda, não muda de tamanho e não é excluído. Fica no tema como LOCKED, que o original ignora. */
+  locked: boolean;
 }
 export interface ThemeGroup { id: string; name: string; icon: string; custom: boolean; elements: ThemeElement[] }
 export interface ThemeModel {
@@ -20,11 +22,11 @@ export interface ThemeModel {
 
 export const TYPE_LABEL: Record<ItemType, string> = {
   TEXT: 'Texto do dado', GRAPH: 'Barra', RADIAL: 'Medidor circular', LINE_GRAPH: 'Gráfico de linha', STATIC_TEXT: 'Texto fixo',
-  IMAGE: 'Imagem', GIF: 'GIF animado', VIDEO: 'Vídeo', SHAPE: 'Forma',
+  IMAGE: 'Imagem', GIF: 'GIF animado', VIDEO: 'Vídeo', SHAPE: 'Forma', COVER: 'Capa da música',
 };
 export const TYPE_ICON: Record<ItemType, string> = {
   TEXT: 'pi-percentage', GRAPH: 'pi-minus', RADIAL: 'pi-chart-pie', LINE_GRAPH: 'pi-chart-line', STATIC_TEXT: 'pi-align-left',
-  IMAGE: 'pi-image', GIF: 'pi-images', VIDEO: 'pi-video', SHAPE: 'pi-stop',
+  IMAGE: 'pi-image', GIF: 'pi-images', VIDEO: 'pi-video', SHAPE: 'pi-stop', COVER: 'pi-headphones',
 };
 const isObj = (v: any): v is Props => !!v && typeof v === 'object' && !Array.isArray(v);
 const at = (root: any, path: string[]) => path.reduce((n, k) => (isObj(n) ? n[k] : undefined), root);
@@ -58,7 +60,7 @@ export function readTheme(text: string): ThemeModel {
   const push = (path: string[], type: ItemType, props: Props, o: Partial<ThemeElement> & { group: string; label: string }) =>
     elements.push({
       id: path.join('/'), path, type, sensor: '', visible: props['SHOW'] !== false, interval: 0, intervalPath: null, props, extra: false,
-      back: false, ...o, label: props['NAME'] ? String(props['NAME']) : o.label,
+      back: false, locked: props['LOCKED'] === true, ...o, label: props['NAME'] ? String(props['NAME']) : o.label,
     });
 
   const items = isObj(data['items']) ? Object.entries(data['items']).filter(([, v]) => isObj(v)) as [string, Props][] : [];
@@ -69,8 +71,8 @@ export function readTheme(text: string): ThemeModel {
       const sensor = DATA_TYPES.includes(type) ? String(p['SOURCE'] ?? 'CPU.PERCENTAGE') : '';
       push(['items', name], type, p, {
         sensor, extra: true, back, interval: Number(p['INTERVAL'] ?? 1), intervalPath: ['items', name, 'INTERVAL'],
-        group: sensor ? sensorDef(sensor).category : 'media',
-        label: sensor ? `${sensorDef(sensor).label} · ${TYPE_LABEL[type]}` : name,
+        group: sensor ? sensorDef(sensor).category : type === 'COVER' ? 'music' : 'media',
+        label: sensor ? `${sensorDef(sensor).label} · ${TYPE_LABEL[type]}` : type === 'COVER' ? TYPE_LABEL.COVER : name,
       });
     }
   };
@@ -151,7 +153,9 @@ export function defaultProps(type: ItemType, m: ThemeModel, sensor = 'CPU.PERCEN
   const def = sensorDef(sensor);
   switch (type) {
     case 'STATIC_TEXT': return { TEXT: 'Texto', X: x, Y: y, ...text, ...back };
-    case 'TEXT': return { SHOW: true, SHOW_UNIT: true, X: x, Y: y, ...text, ...back };
+    // Um título comprido precisa saber onde parar.
+    case 'TEXT': return { SHOW: true, SHOW_UNIT: true, X: x, Y: y, ...text, ...(sensor.startsWith('MUSIC.') && def.textOnly ? { WIDTH: Math.round(w * 0.8), HEIGHT: Math.round(text.FONT_SIZE * 1.3) } : {}), ...back };
+    case 'COVER': return { X: x, Y: y, WIDTH: Math.round(u * 0.4), HEIGHT: Math.round(u * 0.4), FIT: 'cover', RADIUS: 8 };
     case 'GRAPH': return { SHOW: true, X: x, Y: y, WIDTH: Math.round(w * 0.5), HEIGHT: Math.max(6, Math.round(u / 28)), MIN_VALUE: 0, MAX_VALUE: def.max, BAR_COLOR: '87, 200, 255', BAR_OUTLINE: true, ...back };
     case 'RADIAL': {
       const r = Math.max(12, Math.round(u / 7));
@@ -226,6 +230,10 @@ export function moveElements(text: string, els: ThemeElement[], dx: number, dy: 
     { path: [...e.path, 'X'], value: Math.round(Number(e.props['X'] ?? 0) + dx) },
     { path: [...e.path, 'Y'], value: Math.round(Number(e.props['Y'] ?? 0) + dy) },
   ]));
+}
+export function setLocked(text: string, els: ThemeElement[], on: boolean): string {
+  for (const e of els) if (e.locked !== on) text = on ? yamlSet(text, [...e.path, 'LOCKED'], true) : yamlDelete(text, [...e.path, 'LOCKED']);
+  return text;
 }
 /** Mostra ou esconde. Imagens e textos fixos clássicos não têm SHOW no programa original: lá continuam aparecendo. */
 export function setVisible(text: string, els: ThemeElement[], on: boolean): string {

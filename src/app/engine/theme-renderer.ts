@@ -1,8 +1,9 @@
 import { parseMarket, sensorDef } from '@shared/catalog';
+import { colorAt } from '@shared/steps';
 import { readTheme, type ThemeElement, type ThemeModel } from '@shared/theme';
 import type { SensorSnapshot } from '@shared/types';
 import { AssetStore, fontFamily, fontsPending } from './assets';
-import { css, drawBar, drawLine, drawPicture, drawRadial, drawShape, drawText, num, type Box, type Ctx, type Scene } from './draw';
+import { css, drawBar, drawLine, drawNoCover, drawPicture, drawRadial, drawShape, drawText, num, type Box, type Ctx, type Scene } from './draw';
 import { readSensor, trend, type Reading } from './format';
 import { snapshotFor, type DataMode } from './sim';
 
@@ -39,6 +40,9 @@ export class ThemeRenderer {
   onDraw(fn: () => void): () => void { this.watchers.add(fn); fn(); return () => { this.watchers.delete(fn); }; }
   destroy(): void { this.assets.destroy(); this.watchers.clear(); }
   invalidate(): void { this.dirty = true; }
+  /** Algo por cima da tela inteira, como o balão de avisos. Não faz parte do tema. */
+  private overlay: ((ctx: Ctx, w: number, h: number) => void) | null = null;
+  setOverlay(fn: ((ctx: Ctx, w: number, h: number) => void) | null): void { if (fn !== this.overlay) { this.overlay = fn; this.dirty = true; } }
 
   setText(theme: string, text: string): ThemeModel { const m = readTheme(text); if (m.ok) this.setModel(theme, m); return m; }
   setModel(theme: string, model: ThemeModel): void {
@@ -55,6 +59,7 @@ export class ThemeRenderer {
   sensors(): string[] {
     const ids = new Set<string>();
     for (const e of this.model?.elements ?? []) if (e.sensor && this.active(e)) { ids.add(e.sensor); const m = parseMarket(e.sensor); if (m) ids.add(`${m.key}:CHANGE`); }
+    if (this.model?.elements.some((e) => e.type === 'COVER' && e.visible)) ids.add('MUSIC.COVER');
     return [...ids];
   }
   /** Intervalo 0 desliga o item, menos o clima: o original nunca o consulta em menos de 300 s, mas também nunca o desliga. */
@@ -93,7 +98,8 @@ export class ThemeRenderer {
     const reading = readSensor(e.sensor, snap, e.props, this.locale, this.mode !== 'live');
     const v = snap[e.sensor], raw = typeof v === 'number' ? v : reading.value;
     const dir = trend(e.sensor, snap);
-    const color = dir > 0 && e.props['UP_COLOR'] ? css(e.props['UP_COLOR']) : dir < 0 && e.props['DOWN_COLOR'] ? css(e.props['DOWN_COLOR']) : undefined;
+    const step = raw === null || !e.props['COLOR_STEPS'] ? undefined : colorAt(e.props['COLOR_STEPS'], raw);
+    const color = step ? css(step) : dir > 0 && e.props['UP_COLOR'] ? css(e.props['UP_COLOR']) : dir < 0 && e.props['DOWN_COLOR'] ? css(e.props['DOWN_COLOR']) : undefined;
     if (e.type === 'LINE_GRAPH' && raw !== null) {
       const size = Math.max(2, Math.trunc(num(e.props['HISTORY_SIZE'], 10)));
       if (this.mode === 'static') {
@@ -112,7 +118,8 @@ export class ThemeRenderer {
   private animationKey(m: ThemeModel, now: number): string {
     let key = '';
     for (const e of m.elements) if (e.visible) {
-      if (e.type === 'GIF') key += `${this.gifFrame(e, now).index},`;
+      if (e.type === 'COVER') key += `${this.snapshot['MUSIC.COVER'] ?? ''},`;
+      else if (e.type === 'GIF') key += `${this.gifFrame(e, now).index},`;
       else if (e.type === 'VIDEO') { const v = this.assets.video(String(e.props['PATH'] ?? '')).value; key += v ? `${Math.floor(v.currentTime * 25)},` : '-'; }
     }
     return key;
@@ -145,6 +152,7 @@ export class ThemeRenderer {
       const box = this.paintElement(scene, e, p, now, problems);
       if (box) this.boxes.set(e.id, box);
     }
+    if (this.overlay) { ctx.save(); this.overlay(ctx, m.width, m.height); ctx.restore(); }
     this.problems = [...problems];
   }
   private paintElement(s: Scene, e: ThemeElement, p: ThemeElement['props'], now: number, problems: Set<string>): Box | null {
@@ -162,6 +170,10 @@ export class ThemeRenderer {
         return v.value?.videoWidth ? drawPicture(s, { FIT: 'cover', ...p }, v.value, v.value.videoWidth, v.value.videoHeight) : null;
       }
       case 'SHAPE': return drawShape(s, p);
+      case 'COVER': {
+        const url = this.mode === 'live' ? String(this.snapshot['MUSIC.COVER'] ?? '') : '', i = this.assets.cover(url);
+        return i ? drawPicture(s, { FIT: 'cover', ...p }, i, i.width, i.height) : drawNoCover(s, p);
+      }
       case 'STATIC_TEXT': return drawText(s, p, String(p['TEXT'] ?? ''));
       default: {
         const st = this.states.get(e.id), r = st?.reading;
@@ -170,7 +182,7 @@ export class ThemeRenderer {
           return null;
         }
         const market = !!parseMarket(e.sensor);
-        if (e.type === 'TEXT') return r.text === null ? null : drawText(s, p, r.text, st.color, r.cell);
+        if (e.type === 'TEXT') return r.text === null ? null : drawText(s, p, r.text, st.color, r.cell, e.sensor.startsWith('MUSIC.'));
         if (e.type === 'LINE_GRAPH') return drawLine(s, p, r.history ?? st.history, { color: st.color, fit: market && p['AUTOSCALE'] !== false });
         if (r.value === null) return null;
         if (e.type === 'GRAPH') return drawBar(s, p, market ? r.value : Math.trunc(r.value), st.color);

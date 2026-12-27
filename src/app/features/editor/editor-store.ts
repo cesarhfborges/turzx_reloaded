@@ -1,6 +1,6 @@
 import { computed, DestroyRef, effect, inject, Injectable, linkedSignal, signal, untracked } from '@angular/core';
 import { CATEGORIES, MARKET_METRICS, marketSource, SENSORS, sensorDef } from '@shared/catalog';
-import { addElement, backgroundOf, moveElements, readTheme, removeElements, replaceBackground, setProp, setVisible, type NewElement, type ThemeElement, type ThemeModel } from '@shared/theme';
+import { addElement, backgroundOf, moveElements, readTheme, removeElements, replaceBackground, setLocked, setProp, setVisible, type NewElement, type ThemeElement, type ThemeModel } from '@shared/theme';
 import { yamlDelete, yamlSet, yamlSetMany } from '@shared/yaml-edit';
 import { AppState } from '../../core/app-state';
 import { invoke, listen } from '../../core/desktop';
@@ -145,11 +145,25 @@ export class EditorStore {
   select(ids: string[], add = false): void {
     this.selection.update((s) => (add ? (ids.every((i) => s.includes(i)) ? s.filter((i) => !ids.includes(i)) : [...new Set([...s, ...ids])]) : ids));
   }
+  /** Os escolhidos que podem mudar de lugar. Se todos estão travados, explica por que nada aconteceu. */
+  private free(): ThemeElement[] {
+    const all = this.selected(), els = all.filter((e) => !e.locked);
+    if (all.length && !els.length && Date.now() - this.told > 3000) { this.told = Date.now(); this.state.notify('Item travado. Clique no cadeado da lista para soltar.', 'info'); }
+    return els;
+  }
+  private told = 0;
   move(dx: number, dy: number): void {
-    const els = this.selected();
+    const els = this.free();
     if (els.length) this.commit(moveElements(this.text(), els, dx, dy), `move:${this.selection().join()}`);
   }
   prop(e: ThemeElement, key: string, value: unknown): void { this.commit(setProp(this.text(), e, key, value), `${e.id}:${key}`); }
+  /** A mesma mudança em vários itens é um passo só no desfazer. */
+  propAll(els: ThemeElement[], key: string, value: (e: ThemeElement) => unknown): void {
+    let t = this.text();
+    for (const e of els) { const v = value(e); if (v !== e.props[key]) t = setProp(t, e, key, v); }
+    this.commit(t, `${els.map((e) => e.id).join()}:${key}`);
+  }
+  lock(els: ThemeElement[], on: boolean): void { this.commit(setLocked(this.text(), els, on)); }
   props(e: ThemeElement, values: Record<string, unknown>, key = ''): void {
     let t = this.text();
     for (const [k, v] of Object.entries(values)) t = v === undefined ? (k in e.props ? yamlDelete(t, [...e.path, k]) : t) : yamlSet(t, [...e.path, k], v);
@@ -157,7 +171,7 @@ export class EditorStore {
   }
   display(key: string, value: unknown): void { this.commit(yamlSet(this.text(), ['display', key], value), `display:${key}`); }
   visible(els: ThemeElement[], on: boolean): void { this.commit(setVisible(this.text(), els, on)); }
-  remove(): void { const e = this.selected(); if (e.length) { this.commit(removeElements(this.text(), e)); this.selection.set([]); } }
+  remove(): void { const e = this.free(); if (e.length) { this.commit(removeElements(this.text(), e)); this.selection.set([]); } }
   add(list: NewElement[], start = this.text()): void {
     const ids: string[] = [];
     let text = start;
@@ -167,7 +181,7 @@ export class EditorStore {
   }
   duplicate(): void {
     this.add(this.selected().map((e) => {
-      const { NAME, TYPE: _t, SOURCE: _s, INTERVAL: _i, ...props } = structuredClone(e.props);
+      const { NAME, TYPE: _t, SOURCE: _s, INTERVAL: _i, LOCKED: _l, ...props } = structuredClone(e.props);
       return { type: e.type, sensor: e.sensor || undefined, name: e.extra ? undefined : e.path.at(-1), group: e.group === (e.sensor ? sensorDef(e.sensor).category : e.group) ? undefined : e.group,
         props: { ...props, ...(NAME ? { NAME: `${NAME} (cópia)` } : {}), X: Number(props['X'] ?? 0) + 10, Y: Number(props['Y'] ?? 0) + 10 } };
     }));

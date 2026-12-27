@@ -88,7 +88,7 @@ export function openPack(list: PackFile[], packName: string, hasFont: (path: str
 /** Usa algo que só este app desenha? O programa original abre o tema do mesmo jeito, sem essas partes. */
 export function usesExtras(data: any): boolean {
   if (data?.items && Object.keys(data.items).length) return true;
-  const walk = (v: any): boolean => !!v && typeof v === 'object' && ('UNIT' in v || 'DECIMALS' in v || Object.values(v).some(walk));
+  const walk = (v: any): boolean => !!v && typeof v === 'object' && ('UNIT' in v || 'DECIMALS' in v || 'COLOR_STEPS' in v || Object.values(v).some(walk));
   return walk(data?.STATS);
 }
 /** Onde cada arquivo vai no pacote exportado: só a pasta do tema ou, com fontes próprias, a árvore res/ do programa original. */

@@ -3,6 +3,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { ConfirmDialog } from 'primeng/confirmdialog';
 import { Dialog } from 'primeng/dialog';
 import { Toast } from 'primeng/toast';
+import { Tooltip } from 'primeng/tooltip';
 import { AppState } from './core/app-state';
 import { invoke } from './core/desktop';
 import { Unsaved } from './core/unsaved';
@@ -14,7 +15,7 @@ import { UnsavedDialog } from './shared/unsaved-dialog';
 @Component({
   selector: 'app-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ConfirmDialog, Dialog, RouterLink, RouterLinkActive, RouterOutlet, SettingsPanel, StatusBar, Toast, UnsavedDialog],
+  imports: [ConfirmDialog, Dialog, RouterLink, RouterLinkActive, RouterOutlet, SettingsPanel, StatusBar, Toast, Tooltip, UnsavedDialog],
   template: `
     @if (!standalone) {
       <header>
@@ -23,8 +24,9 @@ import { UnsavedDialog } from './shared/unsaved-dialog';
           @for (f of menu; track f.path) {
             <a [routerLink]="'/' + f.path" routerLinkActive="on" ariaCurrentWhenActive="page"><i class="pi" [class]="f.icon" aria-hidden="true"></i> {{ f.label }}</a>
           }
-          <button type="button" (click)="state.openSettings()"><i class="pi pi-cog" aria-hidden="true"></i> Configurações</button>
         </nav>
+        <span class="grow"></span>
+        <button type="button" class="cog" [class.on]="state.settingsOpen()" aria-label="Configurações" aria-haspopup="dialog" pTooltip="Configurações" tooltipPosition="left" (click)="state.openSettings()"><i class="pi pi-cog" aria-hidden="true"></i></button>
       </header>
     }
     <main><router-outlet /></main>
@@ -41,9 +43,10 @@ import { UnsavedDialog } from './shared/unsaved-dialog';
     header { display: flex; align-items: center; gap: 14px; height: 48px; padding: 0 14px; border-bottom: 1px solid var(--line); background: var(--panel); flex: none; }
     .brand { font-weight: 600; white-space: nowrap; } .brand i { color: var(--accent); margin-right: 4px; }
     nav { display: flex; gap: 2px; }
-    nav a, nav button { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 12px; border: 0; border-radius: 6px; background: none; color: var(--text); text-decoration: none; cursor: pointer; white-space: nowrap; }
-    nav a:hover, nav button:hover { background: light-dark(#eee, #333); }
-    nav a.on { background: light-dark(#e3effa, #17394b); color: var(--accent); }
+    nav a { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 12px; border: 0; border-radius: 6px; background: none; color: var(--text); text-decoration: none; cursor: pointer; white-space: nowrap; }
+    nav a:hover, .cog:hover { background: light-dark(#eee, #333); }
+    .cog { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--text); cursor: pointer; } .cog i { font-size: 17px; }
+    nav a.on, .cog.on { background: light-dark(#e3effa, #17394b); color: var(--accent); }
     main { flex: 1; min-height: 0; display: flex; }
   `,
 })

@@ -1,4 +1,6 @@
 /** Tipos comuns à janela (Angular) e ao processo principal (Electron). */
+import type { Access, Multimedia, MusicState, Notice } from './multimedia.ts';
+
 export type SensorValue = number | string | number[] | null;
 export type SensorSnapshot = Record<string, SensorValue>;
 
@@ -41,7 +43,11 @@ export interface AppSettings {
   activeGroup: string;
   customSensors: CustomSensor[];
   market: MarketAsset[];
+  /** Permissões e balão de avisos. */
+  multimedia: Multimedia;
 }
+/** Abrir com o computador. `rival`: outro programa de display que também abre sozinho. */
+export interface StartupInfo { on: boolean; rival: string | null }
 
 export interface ThemeInfo {
   name: string; author: string; size: string; orientation: 'portrait' | 'landscape'; led: string;
@@ -103,6 +109,12 @@ export interface IpcApi {
   'hwlibs:install': (id: string) => { ok: boolean; message: string };
   'weather:search': (city: string, key: string, lang: string) => GeoPlace[];
   'market:search': (kind: 'crypto' | 'stock', query: string) => MarketAsset[];
+  'startup:get': () => StartupInfo;
+  'startup:set': (on: boolean) => StartupInfo;
+  'music:state': () => MusicState;
+  'music:command': (what: 'toggle' | 'next' | 'previous' | 'seek' | 'player', value?: number | string) => void;
+  'music:volume': (percent: number | 'mute') => void;
+  'notices:state': () => { access: Access; recent: Notice[] };
   'window:settings': () => void;
   /** A janela avisa se tem mudanças não salvas. */
   'window:unsaved': (on: boolean) => void;
@@ -115,6 +127,9 @@ export interface IpcEvents {
   'themes:changed': string;
   'sensors:data': SensorSnapshot;
   'display:changed': DisplayStatus;
+  'music:changed': MusicState;
+  'notices:access': Access;
+  notice: Notice;
   'hwlibs:log': string;
   'menu:command': string;
   'window:closing': null;

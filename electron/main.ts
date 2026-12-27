@@ -10,6 +10,8 @@ import { isInstalling } from './modules/hwlibs.ts';
 import { ConfigStore, SettingsStore } from './core/stores.ts';
 import { MODULES } from './modules/index.ts';
 import { mediaDir } from './modules/media.ts';
+import { coverFile } from './modules/music.ts';
+import { HIDDEN } from './modules/startup.ts';
 import { inside } from './modules/themes.ts';
 
 const arg = (name: string): string | undefined => {
@@ -20,6 +22,8 @@ const arg = (name: string): string | undefined => {
 };
 const shot = arg('screenshot');
 const page = arg('page') ?? '';
+/** Aberto junto com o computador: fica na bandeja até a pessoa chamar. */
+let quiet = !shot && process.argv.includes(HIDDEN);
 const root = app.getAppPath();
 const ui = join(root, 'dist', 'ui', 'browser');
 
@@ -62,7 +66,7 @@ function openWindow(route: string, o: Electron.BrowserWindowConstructorOptions):
   w.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('app://ui/')) e.preventDefault(); });
   w.webContents.on('console-message', (e) => { if (e.level === 'error' || shot) console.log(`[janela] ${e.message}`); });
   // A janela da foto nunca aparece na tela da pessoa.
-  if (!shot) w.once('ready-to-show', () => { w.show(); keepOnMainScreen(w, o as Electron.Rectangle); });
+  if (!shot && !quiet) w.once('ready-to-show', () => { w.show(); keepOnMainScreen(w, o as Electron.Rectangle); });
   void w.loadURL(`app://ui/index.html#/${route}`);
   return w;
 }
@@ -84,7 +88,7 @@ async function takeShot(w: BrowserWindow, file: string): Promise<void> {
 function reopen(): void {
   const route = win?.webContents.getURL().split('#/')[1] ?? '';
   // O Chromium muda a ordem dos argumentos: a página vai grudada no nome.
-  app.relaunch({ args: [...process.argv.slice(1).filter((a) => a !== route && !a.startsWith('--page')), `--page=${route}`] });
+  app.relaunch({ args: [...(quiet ? [HIDDEN] : []), ...process.argv.slice(1).filter((a) => a !== route && !a.startsWith('--page') && a !== HIDDEN), `--page=${route}`] });
   quitting = true;
   app.quit();
 }
@@ -112,6 +116,7 @@ async function start(): Promise<void> {
   protocol.handle('app', async (req) => {
     // Depois de navegar, o endereço vira app://ui/#/rota: recarregar pede a raiz, que é a página inicial.
     const u = new URL(req.url), path = decodeURIComponent(u.pathname).slice(1) || 'index.html';
+    if (path.startsWith('capa/')) return coverFile(path.slice(5));
     try {
       // Durante uma montagem a página some por um instante: espera ela voltar em vez de mostrar uma janela vazia.
       if (path === 'index.html') for (let i = 0; i < 100 && !existsSync(join(ui, path)); i++) await new Promise((r) => setTimeout(r, 100));
@@ -123,6 +128,7 @@ async function start(): Promise<void> {
   for (const m of MODULES) await m.setup(ctx);
   ctx.handle('window:settings', () => {
     if (settingsWin && !settingsWin.isDestroyed()) { settingsWin.focus(); return; }
+    quiet = false;
     settingsWin = openWindow('configuracoes', { ...onMainScreen(980, 760), title: 'Configurações' });
     guard.watch(settingsWin);
   });
@@ -138,8 +144,13 @@ async function start(): Promise<void> {
   win.on('close', (e) => { if (hides()) { e.preventDefault(); win?.hide(); } });
   guard.watch(win, hides);
   win.on('closed', () => { win = null; settingsWin?.close(); });
-  const show = () => { win?.show(); win?.focus(); };
-  app.on('second-instance', show);
+  const show = () => {
+    if (quiet && win) keepOnMainScreen(win, onMainScreen(1240, 860));
+    quiet = false;
+    win?.show();
+    win?.focus();
+  };
+  app.on('second-instance', (_e, argv) => { if (!argv.includes(HIDDEN)) show(); });
   try {
     tray = new Tray(nativeImage.createFromPath(icon).resize({ width: 22, height: 22 }));
     tray.setToolTip('TURZX Studio');
@@ -151,6 +162,8 @@ async function start(): Promise<void> {
     ]));
     tray.on('click', show);
   } catch { tray = null; }
+  // Sem bandeja não haveria como chamar a janela de volta.
+  if (quiet && !tray) show();
   if (!app.isPackaged) hotReload(root, reopen, (part) => isInstalling() || (part === 'main' && guard.pending));
 }
 

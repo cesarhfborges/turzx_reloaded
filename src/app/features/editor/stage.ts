@@ -5,10 +5,10 @@ import type { Box } from '../../engine/draw';
 import { LiveCanvas } from '../../shared/live-canvas';
 import { AidButtons, EditorAids, Ruler } from './aids';
 import { EditorStore } from './editor-store';
-import { around, type Guide, guidesFor, linePlace, onScreen } from './guides';
+import { around, extent, type Guide, guidesFor, linePlace, onScreen, snapTo } from './guides';
 
-interface Drag { kind: 'move' | 'zone' | 'size'; x: number; y: number; key: string; w: number; h: number; moved: boolean }
-const LED = 12;
+interface Drag { kind: 'move' | 'zone' | 'size'; x: number; y: number; key: string; w: number; h: number; moved: boolean; start?: Box | null }
+const LED = 12, SCREEN = '#tela';
 
 /** A tela em edição: clicar escolhe, arrastar move, o canto redimensiona e desenhar no vazio mede uma área. */
 @Component({
@@ -17,7 +17,7 @@ const LED = 12;
   imports: [AidButtons, Button, LiveCanvas, Ruler],
   host: { '(wheel)': 'wheel($event)' },
   template: `
-    <div class="view" [class.ruled]="aids().ruler">
+    <div class="view" [class.ruled]="aids().ruler" (pointerdown)="outside($event)">
     @if (aids().ruler) {
       <i class="corner" title="Medidas em pontos da tela">px</i>
       <app-ruler [length]="st.model().width" [zoom]="zoom()" [origin]="origin().x" [step]="aids().step" [middle]="aids().middle" [band]="span()?.x ?? null" [mark]="hover()?.x ?? null" />
@@ -69,7 +69,7 @@ const LED = 12;
     .screen { position: relative; cursor: default; touch-action: none; user-select: none } .screen ::ng-deep canvas { width: 100%; height: 100%; max-width: none; max-height: none; image-rendering: auto; pointer-events: none }
     .frame { position: absolute; outline: 1px solid #57c8ff; box-shadow: 0 0 0 2px #0007; pointer-events: none } .handle { position: absolute; right: -6px; bottom: -6px; width: 12px; height: 12px; background: #57c8ff; border: 2px solid #111; border-radius: 3px; cursor: nwse-resize; pointer-events: auto }
     .zone { position: absolute; border: 1px dashed #fff; background: #57c8ff33; outline: 1px dashed #000; pointer-events: none }
-    .foot { container: pe / inline-size; display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--line) } .pct { width: 56px; border: 0; background: none; color: inherit; cursor: pointer }
+    .foot { container: pe / inline-size; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--line) } .pct { width: 56px; border: 0; background: none; color: inherit; cursor: pointer }
   `,
 })
 export class Stage {
@@ -87,12 +87,13 @@ export class Stage {
   protected readonly zone = signal<Box | null>(null);
   private readonly spot = signal<{ x: number; y: number } | null>(null);
   private act: Drag | null = null;
+  private readonly dragging = signal(false);
   private auto = true;
-  /** O contorno de um texto com largura reservada mostra a área inteira, que é a que se redimensiona. */
+  /** Contorno, réguas, linhas guia e ímã usam a mesma medida: a de um item não muda quando a seleção muda. */
   protected readonly frames = computed(() => {
     this.st.drawn();
     const one = this.st.one();
-    return this.st.selected().flatMap((e) => { const full = this.st.renderer.boxes.get(e.id), b = this.sizable(e) ? full : full?.ink ?? full; return b ? [{ ...b, px: onScreen(b, this.zoom()), id: e.id, size: e === one && this.sizable(e) }] : []; });
+    return this.st.selected().flatMap((e) => { const full = this.st.renderer.boxes.get(e.id), b = full && extent(full); return b ? [{ ...b, px: onScreen(b, this.zoom()), id: e.id, size: e === one && this.sizable(e) }] : []; });
   });
   private readonly bounds = computed(() => around(this.frames()));
   /** A faixa que a seleção ocupa em cada régua. */
@@ -100,14 +101,23 @@ export class Stage {
   /** Só existem com a opção ligada e algo selecionado. */
   protected readonly guides = computed(() => {
     const b = this.bounds(), m = this.st.model(), on = this.aids(), mine = new Set(this.st.selection());
-    if (!on.guides || !b) return null;
-    // Dos vizinhos vale só o que se vê: a sobra vazia de uma área reservada não é alinhamento.
-    // O fundo ocupa a tela toda e alinharia com qualquer coisa encostada na borda.
-    const others = [...this.st.renderer.boxes].filter(([id, o]) => !mine.has(id) && o.w * o.h < m.width * m.height * 0.9).map(([id, box]) => ({ id, box: box.ink ?? box }));
-    const g = guidesFor(b, others, on.lines), z = this.zoom(), box = onScreen(b, z);
+    const pulling = this.dragging() && on.magnet;
+    if (!b || !(on.guides || pulling)) return null;
+    const others = [...this.neighbors(mine), { id: SCREEN, box: { x: 0, y: 0, w: m.width, h: m.height } }];
+    const g = guidesFor(b, others, on.guides ? on.lines : 'all'), z = this.zoom(), box = onScreen(b, z);
     const place = (l: Guide, start: number, size: number) => ({ side: l.side, hit: l.matches.length > 0, at: linePlace(l.side, start, size) });
-    return { box, vertical: g.vertical.map((l) => place(l, box.x, box.w)), horizontal: g.horizontal.map((l) => place(l, box.y, box.h)), matched: g.matched.map((x) => onScreen(x, z)) };
+    // Só com o ímã ligado, aparecem apenas as linhas em que o item grudou.
+    const shown = (l: Guide) => on.guides || l.matches.length > 0;
+    return {
+      box, vertical: g.vertical.filter(shown).map((l) => place(l, box.x, box.w)), horizontal: g.horizontal.filter(shown).map((l) => place(l, box.y, box.h)),
+      matched: g.matched.filter((x) => x !== others[others.length - 1].box).map((x) => onScreen(x, z)),
+    };
   });
+  /** O fundo ocupa a tela toda e fica de fora. */
+  private neighbors(mine: ReadonlySet<string>): { id: string; box: Box }[] {
+    const m = this.st.model();
+    return [...this.st.renderer.boxes].filter(([id, o]) => !mine.has(id) && o.w * o.h < m.width * m.height * 0.9).map(([id, box]) => ({ id, box: extent(box) }));
+  }
   protected readonly coords = computed(() => {
     const z = this.zone(), s = this.spot(), one = this.st.one();
     if (z) return `Área: X ${z.x}, Y ${z.y}, largura ${z.w}, altura ${z.h}`;
@@ -138,7 +148,7 @@ export class Stage {
   }
   protected setZoom(z: number): void { this.auto = false; this.zoom.set(Math.max(0.1, Math.min(5, Math.round(z * 100) / 100))); }
   protected wheel(e: WheelEvent): void { if (e.ctrlKey) { e.preventDefault(); this.setZoom(this.zoom() * (e.deltaY < 0 ? 1.1 : 0.9)); } }
-  private sizable(e: ThemeElement): boolean { return e.type !== 'RADIAL' && (Number(e.props['WIDTH']) > 0 || !['TEXT', 'STATIC_TEXT'].includes(e.type)); }
+  private sizable(e: ThemeElement): boolean { return !e.locked && e.type !== 'RADIAL' && (Number(e.props['WIDTH']) > 0 || !['TEXT', 'STATIC_TEXT'].includes(e.type)); }
   private point(e: PointerEvent): { x: number; y: number } {
     const r = this.host.nativeElement.querySelector('.screen')!.getBoundingClientRect(), m = this.st.model();
     const lim = (v: number, max: number) => Math.max(0, Math.min(max - 1, Math.floor(v / this.zoom())));
@@ -147,7 +157,17 @@ export class Stage {
   private hit(x: number, y: number): ThemeElement | undefined {
     const m = this.st.model(), area = m.width * m.height;
     // O fundo inteiro não atrapalha o clique: ele é escolhido pela lista.
-    return [...m.elements].reverse().find((e) => { const b = this.st.renderer.boxes.get(e.id); return b && b.w * b.h < area * 0.9 && x >= b.x - 2 && y >= b.y - 2 && x < b.x + b.w + 2 && y < b.y + b.h + 2; });
+    return [...m.elements].reverse().find((e) => { const b = this.st.renderer.boxes.get(e.id); return b && !e.locked && b.w * b.h < area * 0.9 && x >= b.x - 2 && y >= b.y - 2 && x < b.x + b.w + 2 && y < b.y + b.h + 2; });
+  }
+  /** Clicar fora da tela tira a seleção. Barra de rolagem não conta, e com Shift ou Ctrl a pessoa está juntando itens. */
+  protected outside(e: PointerEvent): void {
+    const t = e.target as HTMLElement;
+    if (e.button !== 0 || e.shiftKey || e.ctrlKey || t.closest('.screen')) return;
+    if (t.matches('.area') && (e.offsetX >= t.clientWidth || e.offsetY >= t.clientHeight)) return;
+    (document.activeElement as HTMLElement | null)?.blur();
+    this.zone.set(null);
+    this.spot.set(null);
+    this.st.select([]);
   }
   protected down(e: PointerEvent): void {
     if (e.button !== 0) return;
@@ -175,18 +195,25 @@ export class Stage {
     if (!a) return;
     const dx = p.x - a.x, dy = p.y - a.y;
     if (!a.moved && Math.abs(dx) + Math.abs(dy) < 2) return;
-    a.moved = true;
+    if (!a.moved) { a.moved = true; a.start = a.kind === 'move' ? around(this.st.selected().filter((x) => !x.locked).flatMap((x) => this.frames().filter((f) => f.id === x.id))) : null; this.dragging.set(a.kind === 'move'); }
     if (a.kind === 'zone') this.zone.set({ x: Math.min(p.x, a.x), y: Math.min(p.y, a.y), w: Math.abs(dx) + 1, h: Math.abs(dy) + 1 });
-    else if (a.kind === 'move') { this.st.renderer.shift = { ids: new Set(this.st.selection()), dx, dy }; this.st.renderer.invalidate(); }
+    else if (a.kind === 'move') {
+      const on = this.aids(), m = this.st.model(), pull = { dx: 0, dy: 0 };
+      // Ctrl solta o ímã enquanto estiver apertado.
+      if (on.magnet && a.start && !e.ctrlKey) Object.assign(pull, snapTo({ ...a.start, x: a.start.x + dx, y: a.start.y + dy }, [...this.neighbors(new Set(this.st.selection())).map((o) => o.box), { x: 0, y: 0, w: m.width, h: m.height }], on.reach / this.zoom()));
+      this.st.renderer.shift = { ids: new Set(this.st.selected().filter((x) => !x.locked).map((x) => x.id)), dx: dx + pull.dx, dy: dy + pull.dy };
+      this.st.renderer.invalidate();
+    }
     else { const one = this.st.one(); if (one) this.st.props(one, { WIDTH: Math.max(1, a.w + dx), HEIGHT: Math.max(1, a.h + dy) }, a.key); }
   }
   protected up(): void {
     const a = this.act, s = this.st.renderer.shift, z = this.zone();
     this.act = null;
+    this.dragging.set(false);
     this.st.renderer.shift = null;
     if (a?.kind === 'move' && a.moved && s) this.st.move(s.dx, s.dy);
     if (a?.kind === 'zone' && a.moved && z) {
-      const inside = this.st.model().elements.filter((e) => { const b = this.st.renderer.boxes.get(e.id); return b && b.x >= z.x && b.y >= z.y && b.x + b.w <= z.x + z.w && b.y + b.h <= z.y + z.h; });
+      const inside = this.st.model().elements.filter((e) => { const b = this.st.renderer.boxes.get(e.id); return b && !e.locked && b.x >= z.x && b.y >= z.y && b.x + b.w <= z.x + z.w && b.y + b.h <= z.y + z.h; });
       if (inside.length) this.st.select(inside.map((e) => e.id));
     }
   }

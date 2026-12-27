@@ -9,6 +9,7 @@ const WEATHER = {
   'WEATHER.UPDATE_TIME': '@15:33', 'WEATHER.HUMIDITY': '45%', 'WEATHER.HUMIDITY#suffix': '%',
   'WEATHER.TEMPERATURE#celsius': 17.5, 'WEATHER.TEMPERATURE#suffix': '°C', 'WEATHER.TEMPERATURE_FELT#celsius': 17.2, 'WEATHER.TEMPERATURE_FELT#suffix': '°C',
 };
+const MUSIC = { 'MUSIC.TITLE': 'Título da música', 'MUSIC.ARTIST': 'Artista', 'MUSIC.ALBUM': 'Álbum', 'MUSIC.STATUS': 'Tocando', 'MUSIC.TIME': '1:23 / 3:45', 'MUSIC.PROGRESS': 37, 'MUSIC.VOLUME': 50 };
 const EXAMPLES = { 'CUSTOM.ExampleCustomNumericData': 75.845, 'CUSTOM.ExampleCustomNumericData#text': ' 75.8%', 'CUSTOM.ExampleCustomNumericData#suffix': '%', 'CUSTOM.ExampleCustomTextOnlyData': 'Texto' };
 
 /** Os mesmos dados fixos do original: tudo em 50%, 67,3 °C, CPU a 2,40 GHz... */
@@ -16,7 +17,7 @@ const STATIC: SensorSnapshot = {
   'CPU.PERCENTAGE': 50, 'CPU.FREQUENCY': 2.4, 'CPU.LOAD.ONE': 50, 'CPU.LOAD.FIVE': 50, 'CPU.LOAD.FIFTEEN': 50, 'CPU.TEMPERATURE': 67.3, 'CPU.FAN_SPEED': 50, 'CPU.FAN_SPEED#rpm': 1100,
   'GPU.PERCENTAGE': 50, 'GPU.MEMORY_PERCENT': 50, 'GPU.MEMORY_USED': 16384, 'GPU.MEMORY_TOTAL': 32768, 'GPU.TEMPERATURE': 67.3, 'GPU.FPS': 120, 'GPU.FAN_SPEED': 50, 'GPU.FREQUENCY': 1.5,
   'MEMORY.SWAP': 50, 'MEMORY.VIRTUAL': 50, 'MEMORY.USED': 32e9 / MB, 'MEMORY.FREE': 32e9 / MB, 'MEMORY.TOTAL': 64e9 / MB,
-  'DISK.PERCENT': 50, 'DISK.USED': 500, 'DISK.FREE': 500, 'DISK.TOTAL': 1000, PING: 50, ...WEATHER, ...EXAMPLES,
+  'DISK.PERCENT': 50, 'DISK.USED': 500, 'DISK.FREE': 500, 'DISK.TOTAL': 1000, PING: 50, ...WEATHER, ...MUSIC, ...EXAMPLES,
   ...Object.fromEntries(CARDS.flatMap((c) => WAYS.map((w) => [`NET.${c}.${w}`, NET]))),
 };
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
@@ -26,7 +27,7 @@ function randomSnapshot(): SensorSnapshot {
     'CPU.PERCENTAGE': p(), 'CPU.FREQUENCY': rnd(0.8, 3.4), 'CPU.LOAD.ONE': p(), 'CPU.LOAD.FIVE': p(), 'CPU.LOAD.FIFTEEN': p(), 'CPU.TEMPERATURE': rnd(30, 90), 'CPU.FAN_SPEED': fan, 'CPU.FAN_SPEED#rpm': fan * 22,
     'GPU.PERCENTAGE': p(), 'GPU.MEMORY_PERCENT': p(), 'GPU.MEMORY_USED': rnd(300, 16000), 'GPU.MEMORY_TOTAL': 16000, 'GPU.TEMPERATURE': rnd(30, 90), 'GPU.FPS': rnd(20, 121), 'GPU.FAN_SPEED': p(), 'GPU.FREQUENCY': rnd(0.8, 3.4),
     'MEMORY.SWAP': p(), 'MEMORY.VIRTUAL': p(), 'MEMORY.USED': memUsed / MB, 'MEMORY.FREE': memFree / MB, 'MEMORY.TOTAL': (memUsed + memFree) / MB,
-    'DISK.PERCENT': p(), 'DISK.USED': used, 'DISK.FREE': free, 'DISK.TOTAL': used + free, PING: rnd(5, 121), ...WEATHER, ...EXAMPLES,
+    'DISK.PERCENT': p(), 'DISK.USED': used, 'DISK.FREE': free, 'DISK.TOTAL': used + free, PING: rnd(5, 121), ...WEATHER, ...MUSIC, 'MUSIC.PROGRESS': p(), 'MUSIC.VOLUME': p(), ...EXAMPLES,
     ...Object.fromEntries(CARDS.flatMap((c) => WAYS.map((w) => [`NET.${c}.${w}`, rnd(1e6, 999e6)]))),
   };
 }

@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { Tooltip } from 'primeng/tooltip';
 import type { Appearance } from '@shared/types';
 import { AppState } from '../core/app-state';
+import { Balloons } from '../core/balloons';
 import { Groups } from '../core/groups';
 import { Player } from '../core/player';
 import { Unsaved } from '../core/unsaved';
@@ -59,6 +60,8 @@ export class StatusBar {
   protected readonly player = inject(Player);
   protected readonly unsaved = inject(Unsaved);
   private readonly groups = inject(Groups);
+  /** O rodapé existe em todas as páginas: é ele que mantém os avisos chegando ao display. */
+  protected readonly balloons = inject(Balloons);
   protected readonly display = computed(() => { const s = this.state.status(); return s.state === 'stopped' ? 'Display desligado' : s.message; });
   protected readonly size = computed(() => this.state.displaySizes().join(' / '));
   protected readonly air = computed(() => { const t = this.player.title(), g = this.groups.active().name; return t ? `${g} › ${t}` : `${g}, sem telas`; });

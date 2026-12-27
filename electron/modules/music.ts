@@ -1,0 +1,196 @@
+/** O que está tocando em qualquer programa que siga o padrão MPRIS (Spotify, navegadores, VLC, Rhythmbox...) e o volume do computador. */
+import type { ChildProcess } from 'node:child_process';
+import { readFile, stat } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { net } from 'electron';
+import { clock, type MusicState, positionAt, SILENCE } from '../../shared/multimedia.ts';
+import type { SensorSnapshot } from '../../shared/types.ts';
+import { run, which } from '../core/run.ts';
+import { BusWatch, call, hasBus, listener, NO_BUS } from '../core/user-bus.ts';
+
+const PREFIX = 'org.mpris.MediaPlayer2.', PATH = '/org/mpris/MediaPlayer2', PLAYER = 'org.mpris.MediaPlayer2.Player';
+const STATUS = { playing: 'Tocando', paused: 'Em pausa', stopped: '' };
+const LIMIT = 12 << 20;
+
+const sniff = (b: Uint8Array): string | null =>
+  b[0] === 0xff && b[1] === 0xd8 ? 'image/jpeg' : b[0] === 0x89 && b[1] === 0x50 ? 'image/png' : b[0] === 0x47 && b[1] === 0x49 ? 'image/gif'
+    : b[0] === 0x52 && b[8] === 0x57 && b[9] === 0x45 ? 'image/webp' : null;
+let art: { id: number; url: string; type: string; bytes: Uint8Array<ArrayBuffer> } = { id: 0, url: '', type: '', bytes: new Uint8Array() };
+/** A capa atual, servida para a janela em app://ui/capa/número. */
+export const coverFile = (id: string): Response => (Number(id) === art.id && art.bytes.length ? new Response(art.bytes, { headers: { 'Content-Type': art.type } }) : new Response('', { status: 404 }));
+
+async function fetchCover(url: string): Promise<Uint8Array<ArrayBuffer>> {
+  if (url.startsWith('file:')) { const f = fileURLToPath(url); if ((await stat(f)).size > LIMIT) throw new Error('grande demais'); return new Uint8Array(await readFile(f)); }
+  if (!/^(https?|data):/.test(url)) throw new Error('endereço desconhecido');
+  const r = await net.fetch(url, { signal: AbortSignal.timeout(8000), credentials: 'omit' });
+  if (!r.ok || Number(r.headers.get('content-length') ?? 0) > LIMIT) throw new Error(`resposta ${r.status}`);
+  return new Uint8Array(await r.arrayBuffer());
+}
+
+/** O volume da saída de som em uso. */
+const mixer = {
+  tool: undefined as 'pactl' | 'wpctl' | null | undefined,
+  find() { return (this.tool ??= process.platform !== 'linux' ? null : which('pactl') ? 'pactl' : which('wpctl') ? 'wpctl' : null); },
+  async read(): Promise<{ volume: number | null; muted: boolean }> {
+    const t = this.find(), c = (...a: string[]) => run('env', ['LC_ALL=C', ...a]);
+    if (!t) return { volume: null, muted: false };
+    if (t === 'pactl') {
+      const [v, m] = await Promise.all([c('pactl', 'get-sink-volume', '@DEFAULT_SINK@'), c('pactl', 'get-sink-mute', '@DEFAULT_SINK@')]);
+      return { volume: Number(v.match(/(\d+)%/)?.[1] ?? NaN), muted: /yes/i.test(m) };
+    }
+    const v = await c('wpctl', 'get-volume', '@DEFAULT_AUDIO_SINK@');
+    return { volume: Math.round(Number(v.match(/[\d.]+/)?.[0] ?? NaN) * 100), muted: /MUTED/.test(v) };
+  },
+  async set(percent: number) {
+    const p = `${Math.round(Math.max(0, Math.min(100, percent)))}%`;
+    if (this.find() === 'pactl') await run('pactl', ['set-sink-volume', '@DEFAULT_SINK@', p]);
+    else if (this.find()) await run('wpctl', ['set-volume', '@DEFAULT_AUDIO_SINK@', p]);
+  },
+  async mute() {
+    if (this.find() === 'pactl') await run('pactl', ['set-sink-mute', '@DEFAULT_SINK@', 'toggle']);
+    else if (this.find()) await run('wpctl', ['set-mute', '@DEFAULT_AUDIO_SINK@', 'toggle']);
+  },
+};
+
+export class Music {
+  state: MusicState = SILENCE;
+  private on = false;
+  private chosen = '';
+  private track = '';
+  private readonly names = new Map<string, string>();
+  private wait: NodeJS.Timeout | undefined;
+  private timer: NodeJS.Timeout | undefined;
+  private sound: ChildProcess | null = null;
+  private soundWait: NodeJS.Timeout | undefined;
+  private ticks = 0;
+  private busy = false;
+  private readonly changed: (s: MusicState) => void;
+  private readonly publish: (v: SensorSnapshot) => void;
+  private readonly wanted: () => string[];
+  private readonly watch = new BusWatch(
+    [`type='signal',path='${PATH}'`, "type='signal',interface='org.freedesktop.DBus',member='NameOwnerChanged',arg0namespace='org.mpris.MediaPlayer2'"],
+    // Trocar de música gera várias mensagens seguidas: lê uma vez só, quando elas acabam.
+    () => { clearTimeout(this.wait); this.wait = setTimeout(() => void this.refresh(), 120); },
+    async (ok, why) => {
+      // Lê antes de liberar: assim a música que já tocava não parece uma troca de música.
+      if (ok) await this.refresh();
+      if (this.on) this.set({ access: ok ? { state: 'ok', message: '' } : { state: 'blocked', message: `O sistema não deixou ler a música: ${why}` } });
+    },
+  );
+  constructor(changed: (s: MusicState) => void, publish: (v: SensorSnapshot) => void, wanted: () => string[]) { this.changed = changed; this.publish = publish; this.wanted = wanted; }
+
+  enable(on: boolean): void {
+    if (on === this.on) return;
+    this.on = on;
+    clearInterval(this.timer);
+    if (!on) { clearTimeout(this.soundWait); this.sound?.kill(); this.sound = null; this.watch.stop(); this.state = SILENCE; this.changed(this.state); this.send(); return; }
+    if (hasBus()) this.watch.start(); else this.set({ access: { state: 'blocked', message: NO_BUS } });
+    this.timer = setInterval(() => this.tick(), 1000);
+    this.hear();
+    void this.volume();
+  }
+  private set(p: Partial<MusicState>): void {
+    const next = { ...this.state, ...p }, was = JSON.stringify(this.state);
+    this.state = next;
+    if (was === JSON.stringify(next)) return;
+    this.changed(next);
+    this.send();
+  }
+  /** O pactl conta na hora quando o volume muda; sem ele, o app confere a cada segundo. */
+  private hear(): void {
+    if (mixer.find() !== 'pactl') return;
+    const p = listener('env', ['LC_ALL=C', 'pactl', 'subscribe']);
+    p.stderr!.resume();
+    this.sound = p;
+    p.stdout!.setEncoding('utf8').on('data', (d: string) => {
+      if (!/on (sink|server) #?/.test(d)) return;
+      clearTimeout(this.soundWait);
+      this.soundWait = setTimeout(() => void this.volume(), 40);
+    });
+    p.on('error', () => undefined);
+    p.on('close', () => { if (this.on && this.sound === p) { this.sound = null; this.soundWait = setTimeout(() => this.hear(), 5000); } });
+  }
+  private tick(): void {
+    this.ticks++;
+    if (!this.sound) void this.volume();
+    const want = this.wanted().some((w) => w.startsWith('MUSIC.'));
+    if (!want) return;
+    // Alguns programas não avisam quando a pessoa pula para outro trecho.
+    if (this.ticks % 10 === 0 && this.state.player) void this.refresh();
+    if (this.state.status === 'playing') this.send();
+  }
+  /** Sem permissão, os itens da tela avisam que não têm leitura; com permissão e nada tocando, ficam vazios. */
+  private send(): void {
+    const s = this.state, ok = s.access.state === 'ok', text = (v: string) => (ok ? v : null), at = positionAt(s, Date.now()), playing = s.status !== 'stopped' && !!s.title;
+    this.publish({
+      'MUSIC.TITLE': text(s.title), 'MUSIC.ARTIST': text(s.artist), 'MUSIC.ALBUM': text(s.album), 'MUSIC.STATUS': text(STATUS[s.status]),
+      'MUSIC.TIME': text(playing ? (s.length ? `${clock(at)} / ${clock(s.length)}` : clock(at)) : ''), 'MUSIC.PROGRESS': ok ? (playing && s.length ? (at / s.length) * 100 : 0) : null,
+      'MUSIC.VOLUME': s.muted ? 0 : s.volume, 'MUSIC.COVER': text(s.cover),
+    });
+  }
+  private async volume(): Promise<void> {
+    const v = await mixer.read().catch(() => ({ volume: null, muted: false }));
+    if (this.on) this.set({ ...v, volume: Number.isFinite(v.volume) ? v.volume : null });
+  }
+  private async name(id: string): Promise<string> {
+    let n = this.names.get(id);
+    if (!n) {
+      n = String((await call(id, PATH, 'org.freedesktop.DBus.Properties', 'Get', 'ss', 'org.mpris.MediaPlayer2', 'Identity').catch(() => []))[0] || id.slice(PREFIX.length).split('.')[0]);
+      this.names.set(id, n);
+    }
+    return n;
+  }
+  private async refresh(): Promise<void> {
+    if (this.busy) { clearTimeout(this.wait); this.wait = setTimeout(() => void this.refresh(), 200); return; }
+    this.busy = true;
+    try {
+      const all: string[] = (await call('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus', 'ListNames'))[0] ?? [];
+      const ids = all.filter((n) => n.startsWith(PREFIX) && !n.endsWith(`instance${process.pid}`));
+      const read = (await Promise.all(ids.map(async (id) => {
+        const p = (await call(id, PATH, 'org.freedesktop.DBus.Properties', 'GetAll', 's', PLAYER).catch(() => []))[0];
+        return p ? { id, name: await this.name(id), p } : null;
+      }))).filter((x) => x !== null);
+      if (!this.on) return;
+      const rank = (x: (typeof read)[number]) => (x.id === this.chosen ? 0 : x.p.PlaybackStatus === 'Playing' ? 1 : x.id === this.state.player ? 2 : x.p.PlaybackStatus === 'Paused' ? 3 : 4);
+      const now = [...read].sort((a, b) => rank(a) - rank(b))[0], players = read.map(({ id, name }) => ({ id, name }));
+      if (!now) { this.set({ ...SILENCE, access: this.state.access, volume: this.state.volume, muted: this.state.muted }); return; }
+      const m = now.p.Metadata ?? {}, list = (v: unknown) => (Array.isArray(v) ? v.join(', ') : String(v ?? '')), url = String(m['mpris:artUrl'] ?? '');
+      this.track = String(m['mpris:trackid'] ?? '');
+      if (url !== art.url) void this.cover(url);
+      const length = Number(m['mpris:length'] ?? 0) / 1e6, position = Number(now.p.Position ?? 0) / 1e6, status = now.p.PlaybackStatus === 'Playing' ? 'playing' as const : now.p.PlaybackStatus === 'Paused' ? 'paused' as const : 'stopped' as const;
+      const title = String(m['xesam:title'] ?? ''), same = title === this.state.title && status === this.state.status && now.id === this.state.player;
+      // Diferenças de menos de 1 s são só o tempo da consulta: manter a conta antiga evita redesenhar à toa.
+      const keep = same && Math.abs(positionAt(this.state, Date.now()) - position) < 1;
+      this.set({
+        players, player: now.id, status, title, artist: list(m['xesam:artist']), album: String(m['xesam:album'] ?? ''), length,
+        ...(keep ? {} : { position, at: Date.now() }), cover: url && url === art.url && art.bytes.length ? `app://ui/capa/${art.id}` : '',
+        can: { next: now.p.CanGoNext === true, previous: now.p.CanGoPrevious === true, seek: now.p.CanSeek === true && length > 0 && this.track.startsWith('/') },
+      });
+    } catch (e) { console.warn('música:', (e as Error).message); } finally { this.busy = false; }
+  }
+  private async cover(url: string): Promise<void> {
+    const id = art.id + 1;
+    art = { id, url, type: '', bytes: new Uint8Array() };
+    try {
+      const bytes = url ? await fetchCover(url) : new Uint8Array(), type = sniff(bytes);
+      if (art.id !== id) return;
+      if (type && bytes.length <= LIMIT) art = { id, url, type, bytes };
+    } catch { /* música sem capa */ }
+    if (art.id === id) this.set({ cover: art.bytes.length ? `app://ui/capa/${id}` : '' });
+  }
+  async command(what: 'toggle' | 'next' | 'previous' | 'seek' | 'player', value?: number | string): Promise<void> {
+    if (what === 'player') { this.chosen = String(value ?? ''); await this.refresh(); return; }
+    const id = this.state.player;
+    if (!id || !this.on) return;
+    if (what === 'seek') {
+      const to = Math.max(0, Math.min(this.state.length, Number(value) || 0));
+      await call(id, PATH, PLAYER, 'SetPosition', 'ox', this.track, Math.round(to * 1e6));
+    } else await call(id, PATH, PLAYER, { toggle: 'PlayPause', next: 'Next', previous: 'Previous' }[what]);
+    setTimeout(() => void this.refresh(), 150);
+  }
+  async setVolume(v: number | 'mute'): Promise<void> {
+    if (!this.on) return;
+    if (v === 'mute') await mixer.mute(); else await mixer.set(v);
+    await this.volume();
+  }
+}
