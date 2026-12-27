@@ -9,6 +9,10 @@ export interface ConfigData {
     COM_PORT: string; THEME: string; HW_SENSORS: string; ETH: string; WLO: string; CPU_FAN: string; PING: string;
     WEATHER_API_KEY: string; WEATHER_LATITUDE: number | string; WEATHER_LONGITUDE: number | string;
     WEATHER_UNITS: string; WEATHER_LANGUAGE: string;
+    /** Só deste app: de onde vem o clima e o nome da cidade escolhida na busca. */
+    WEATHER_PROVIDER: string; WEATHER_CITY: string;
+    /** De quantos em quantos minutos consultar o clima. */
+    WEATHER_MINUTES: number;
   };
   display: { REVISION: string; BRIGHTNESS: number; DISPLAY_REVERSE: boolean; RESET_ON_STARTUP: boolean };
 }
@@ -107,7 +111,9 @@ export interface IpcApi {
   'system:chooseFolder': () => string | null;
   'hwlibs:list': () => HwLib[];
   'hwlibs:install': (id: string) => { ok: boolean; message: string };
-  'weather:search': (city: string, key: string, lang: string) => GeoPlace[];
+  'weather:search': (city: string, config: ConfigData['config']) => GeoPlace[];
+  /** O tempo agora, em uma frase, com a configuração ainda não salva. */
+  'weather:now': (config: ConfigData['config']) => string;
   'market:search': (kind: 'crypto' | 'stock', query: string) => MarketAsset[];
   'startup:get': () => StartupInfo;
   'startup:set': (on: boolean) => StartupInfo;

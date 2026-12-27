@@ -12,10 +12,17 @@ const PREFIX = 'org.mpris.MediaPlayer2.', PATH = '/org/mpris/MediaPlayer2', PLAY
 const STATUS = { playing: 'Tocando', paused: 'Em pausa', stopped: '' };
 const LIMIT = 12 << 20;
 
-const sniff = (b: Uint8Array): string | null =>
+/** O formato vem do conteúdo: o YouTube, por exemplo, manda AVIF em um endereço que termina em .jpg. */
+export const sniff = (b: Uint8Array): string | null =>
   b[0] === 0xff && b[1] === 0xd8 ? 'image/jpeg' : b[0] === 0x89 && b[1] === 0x50 ? 'image/png' : b[0] === 0x47 && b[1] === 0x49 ? 'image/gif'
-    : b[0] === 0x52 && b[8] === 0x57 && b[9] === 0x45 ? 'image/webp' : null;
-let art: { id: number; url: string; type: string; bytes: Uint8Array<ArrayBuffer> } = { id: 0, url: '', type: '', bytes: new Uint8Array() };
+    : b[0] === 0x52 && b[8] === 0x57 && b[9] === 0x45 ? 'image/webp'
+      : /^ftypavi[fs]/.test(String.fromCharCode(...b.subarray(4, 12))) ? 'image/avif' : b[0] === 0x42 && b[1] === 0x4d ? 'image/bmp' : null;
+/** Onde procurar a capa, em ordem. Um vídeo do YouTube tem miniatura mesmo quando o navegador não informa a capa ou guarda em uma pasta fechada. */
+export function coverSources(m: Record<string, unknown>): string[] {
+  const video = String(m['xesam:url'] ?? '').match(/^https:\/\/(?:(?:www|m|music)\.youtube\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/)|youtu\.be\/)([\w-]{11})(?![\w-])/)?.[1];
+  return [String(m['mpris:artUrl'] ?? ''), video ? `https://i.ytimg.com/vi/${video}/mqdefault.jpg` : ''].filter(Boolean);
+}
+let art: { id: number; /** Os endereços tentados, juntos. */ key: string; type: string; bytes: Uint8Array<ArrayBuffer> } = { id: 0, key: '', type: '', bytes: new Uint8Array() };
 /** A capa atual, servida para a janela em app://ui/capa/número. */
 export const coverFile = (id: string): Response => (Number(id) === art.id && art.bytes.length ? new Response(art.bytes, { headers: { 'Content-Type': art.type } }) : new Response('', { status: 404 }));
 
@@ -57,6 +64,7 @@ export class Music {
   private on = false;
   private chosen = '';
   private track = '';
+  private artWait: NodeJS.Timeout | undefined;
   private readonly names = new Map<string, string>();
   private wait: NodeJS.Timeout | undefined;
   private timer: NodeJS.Timeout | undefined;
@@ -83,7 +91,7 @@ export class Music {
     if (on === this.on) return;
     this.on = on;
     clearInterval(this.timer);
-    if (!on) { clearTimeout(this.soundWait); this.sound?.kill(); this.sound = null; this.watch.stop(); this.state = SILENCE; this.changed(this.state); this.send(); return; }
+    if (!on) { clearTimeout(this.artWait); clearTimeout(this.soundWait); this.sound?.kill(); this.sound = null; this.watch.stop(); this.state = SILENCE; this.changed(this.state); this.send(); return; }
     if (hasBus()) this.watch.start(); else this.set({ access: { state: 'blocked', message: NO_BUS } });
     this.timer = setInterval(() => this.tick(), 1000);
     this.hear();
@@ -154,29 +162,40 @@ export class Music {
       const rank = (x: (typeof read)[number]) => (x.id === this.chosen ? 0 : x.p.PlaybackStatus === 'Playing' ? 1 : x.id === this.state.player ? 2 : x.p.PlaybackStatus === 'Paused' ? 3 : 4);
       const now = [...read].sort((a, b) => rank(a) - rank(b))[0], players = read.map(({ id, name }) => ({ id, name }));
       if (!now) { this.set({ ...SILENCE, access: this.state.access, volume: this.state.volume, muted: this.state.muted }); return; }
-      const m = now.p.Metadata ?? {}, list = (v: unknown) => (Array.isArray(v) ? v.join(', ') : String(v ?? '')), url = String(m['mpris:artUrl'] ?? '');
+      const m = now.p.Metadata ?? {}, list = (v: unknown) => (Array.isArray(v) ? v.join(', ') : String(v ?? '')), from = coverSources(m), key = from.join(' ');
       this.track = String(m['mpris:trackid'] ?? '');
-      if (url !== art.url) void this.cover(url);
+      if (key !== art.key) void this.cover(from);
       const length = Number(m['mpris:length'] ?? 0) / 1e6, position = Number(now.p.Position ?? 0) / 1e6, status = now.p.PlaybackStatus === 'Playing' ? 'playing' as const : now.p.PlaybackStatus === 'Paused' ? 'paused' as const : 'stopped' as const;
       const title = String(m['xesam:title'] ?? ''), same = title === this.state.title && status === this.state.status && now.id === this.state.player;
       // Diferenças de menos de 1 s são só o tempo da consulta: manter a conta antiga evita redesenhar à toa.
       const keep = same && Math.abs(positionAt(this.state, Date.now()) - position) < 1;
       this.set({
         players, player: now.id, status, title, artist: list(m['xesam:artist']), album: String(m['xesam:album'] ?? ''), length,
-        ...(keep ? {} : { position, at: Date.now() }), cover: url && url === art.url && art.bytes.length ? `app://ui/capa/${art.id}` : '',
+        ...(keep ? {} : { position, at: Date.now() }), cover: key === art.key && art.bytes.length ? `app://ui/capa/${art.id}` : '',
         can: { next: now.p.CanGoNext === true, previous: now.p.CanGoPrevious === true, seek: now.p.CanSeek === true && length > 0 && this.track.startsWith('/') },
       });
     } catch (e) { console.warn('música:', (e as Error).message); } finally { this.busy = false; }
   }
-  private async cover(url: string): Promise<void> {
-    const id = art.id + 1;
-    art = { id, url, type: '', bytes: new Uint8Array() };
-    try {
-      const bytes = url ? await fetchCover(url) : new Uint8Array(), type = sniff(bytes);
-      if (art.id !== id) return;
-      if (type && bytes.length <= LIMIT) art = { id, url, type, bytes };
-    } catch { /* música sem capa */ }
-    if (art.id === id) this.set({ cover: art.bytes.length ? `app://ui/capa/${id}` : '' });
+  private async cover(from: string[], again = 2): Promise<void> {
+    const id = art.id + 1, key = from.join(' ');
+    clearTimeout(this.artWait);
+    art = { id, key, type: '', bytes: new Uint8Array() };
+    for (const url of from) {
+      try {
+        const bytes = await fetchCover(url), type = sniff(bytes);
+        if (art.id !== id) return;
+        if (!type) throw new Error('formato de imagem desconhecido');
+        if (bytes.length > LIMIT) throw new Error('grande demais');
+        art = { id, key, type, bytes };
+        break;
+      } catch (e) {
+        if (art.id !== id) return;
+        console.warn('capa da música:', (e as Error).message);
+      }
+    }
+    this.set({ cover: art.bytes.length ? `app://ui/capa/${id}` : '' });
+    // Rede fora do ar ou arquivo ainda sendo gravado: tenta mais um pouco, enquanto for a mesma música.
+    if (from.length && !art.bytes.length && again) this.artWait = setTimeout(() => { if (this.on && art.id === id) void this.cover(from, again - 1); }, 4000);
   }
   async command(what: 'toggle' | 'next' | 'previous' | 'seek' | 'player', value?: number | string): Promise<void> {
     if (what === 'player') { this.chosen = String(value ?? ''); await this.refresh(); return; }

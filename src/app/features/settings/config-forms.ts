@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Button } from 'primeng/button';
 import { InputText } from 'primeng/inputtext';
@@ -8,6 +8,7 @@ import { ToggleSwitch } from 'primeng/toggleswitch';
 import { Tooltip } from 'primeng/tooltip';
 import { HW_SENSORS, modelOf, MODELS, revisionOf, sizeFromTheme, sizesOf, themeSizesFor, WEATHER_LANGS, WEATHER_UNITS } from '@shared/models';
 import type { GeoPlace, StartupInfo } from '@shared/types';
+import { isSamplePlace, providerOf, WEATHER_EVERY, WEATHER_PROVIDERS, weatherMinutes } from '@shared/weather';
 import { AppState } from '../../core/app-state';
 import { invoke } from '../../core/desktop';
 
@@ -107,11 +108,24 @@ export class MonitorForm {
     <div class="form">
       <label for="ping">Endereço para o ping</label>
       <input pInputText id="ping" [ngModel]="d().config.PING" (ngModelChange)="state.setDraft('config', 'PING', $event)" />
-      <div class="wide block"><h2>Previsão do tempo (OpenWeatherMap)</h2>
-        <p class="muted">Para mostrar o clima nas telas é preciso uma chave "One Call API 3.0". São 1.000 consultas grátis por dia, e o app faz cerca de 300.</p>
-        <button type="button" class="link" (click)="open('https://openweathermap.org/api')">Criar uma chave no site do OpenWeatherMap</button></div>
-      <label for="key">Chave do OpenWeatherMap</label>
-      <input pInputText id="key" autocomplete="off" [ngModel]="d().config.WEATHER_API_KEY" (ngModelChange)="state.setDraft('config', 'WEATHER_API_KEY', $event)" />
+      <div class="wide block"><h2>Previsão do tempo</h2></div>
+      <label for="provider">Origem dos dados</label>
+      <p-select inputId="provider" [options]="providers" optionLabel="name" optionValue="id" [ngModel]="provider().id" (ngModelChange)="choose($event)" appendTo="body" />
+      <div class="wide about"><p class="muted">{{ provider().about }}</p>
+        <button type="button" class="link" (click)="open(provider().url)">{{ provider().link }}</button></div>
+      @if (provider().needsKey) {
+        <label for="key">Chave de acesso</label>
+        <input pInputText id="key" autocomplete="off" [ngModel]="d().config.WEATHER_API_KEY" (ngModelChange)="state.setDraft('config', 'WEATHER_API_KEY', $event)" />
+      }
+      <label for="city">Cidade</label>
+      <div class="row"><input pInputText id="city" class="grow" placeholder="Digite e busque, como Recife ou London, GB" [ngModel]="city()" (ngModelChange)="city.set($event)" (keydown.enter)="search()" /><p-button label="Buscar" severity="secondary" [loading]="busy()" (onClick)="search()" /></div>
+      @if (places().length) {
+        <label for="place">Resultado</label>
+        <p-select inputId="place" [options]="places()" optionLabel="name" placeholder="Escolha a cidade" (onChange)="pick($event.value)" appendTo="body" />
+      }
+      @if (sample()) { <p class="wide warn">Falta escolher a cidade: a localização atual é só o exemplo que vem no programa (Lyon, na França).</p> }
+      <label for="every">Atualizar a cada</label>
+      <p-select inputId="every" [options]="every()" optionLabel="label" optionValue="value" [ngModel]="minutes()" (ngModelChange)="state.setDraft('config', 'WEATHER_MINUTES', $event)" appendTo="body" />
       <label for="lat">Latitude</label>
       <input pInputText id="lat" inputmode="decimal" [ngModel]="d().config.WEATHER_LATITUDE" (change)="coord('WEATHER_LATITUDE', $event)" />
       <label for="lon">Longitude</label>
@@ -119,40 +133,50 @@ export class MonitorForm {
       <label for="units">Unidades</label>
       <p-select inputId="units" [options]="units" optionLabel="label" optionValue="value" [ngModel]="d().config.WEATHER_UNITS" (ngModelChange)="state.setDraft('config', 'WEATHER_UNITS', $event)" appendTo="body" />
       <label for="lang">Idioma</label>
-      <p-select inputId="lang" [options]="langs" optionLabel="label" optionValue="value" [filter]="true" [ngModel]="d().config.WEATHER_LANGUAGE" (ngModelChange)="state.setDraft('config', 'WEATHER_LANGUAGE', $event)" appendTo="body" />
-      <div class="wide block"><h2>Buscar localização</h2><p class="muted">Digite a cidade para preencher a latitude e a longitude. Exemplos: "Berlin", "London, GB". A chave precisa estar preenchida.</p></div>
-      <label for="city">Cidade</label>
-      <div class="row"><input pInputText id="city" class="grow" [ngModel]="city()" (ngModelChange)="city.set($event)" (keydown.enter)="search()" /><p-button label="Buscar" severity="secondary" [loading]="busy()" (onClick)="search()" /></div>
-      @if (places().length) {
-        <label for="place">Resultado</label>
-        <p-select inputId="place" [options]="places()" optionLabel="name" placeholder="Escolha a cidade" (onChange)="pick($event.value)" appendTo="body" />
-      }
+      <p-select inputId="lang" [options]="langs()" optionLabel="label" optionValue="value" [filter]="true" [ngModel]="lang()" (ngModelChange)="state.setDraft('config', 'WEATHER_LANGUAGE', $event)" appendTo="body" />
+      <span>Conferir</span>
+      <div class="row"><p-button label="Ver o tempo agora" icon="pi pi-cloud" severity="secondary" size="small" [loading]="asking()" (onClick)="check()" /><span class="grow muted" aria-live="polite">{{ report() }}</span></div>
     </div>
   `,
-  styles: `.block { margin-top: 14px } .block h2 { margin-bottom: 4px }`,
+  styles: `.block { margin-top: 14px } .block h2 { margin-bottom: 4px } .about p { margin: 0 0 4px }`,
 })
 export class WeatherForm {
   protected readonly state = inject(AppState);
   protected readonly d = this.state.draft;
   protected readonly units = options(WEATHER_UNITS);
-  protected readonly langs = options(WEATHER_LANGS);
-  protected readonly city = signal('');
+  protected readonly providers = WEATHER_PROVIDERS;
+  protected readonly provider = computed(() => providerOf(this.d().config));
+  protected readonly langs = computed(() => options(WEATHER_LANGS).filter((l) => this.provider().langs?.includes(l.value) ?? true));
+  /** Idioma que o provedor não tem: a descrição sai em inglês. */
+  protected readonly lang = computed(() => { const l = this.d().config.WEATHER_LANGUAGE; return this.langs().some((x) => x.value === l) ? l : 'en'; });
+  protected readonly minutes = computed(() => weatherMinutes(this.d().config.WEATHER_MINUTES));
+  protected readonly every = computed(() => { const m = this.minutes(); return WEATHER_EVERY.some((e) => e.value === m) ? WEATHER_EVERY : [{ value: m, label: `${m} minutos` }, ...WEATHER_EVERY]; });
+  protected readonly sample = computed(() => isSamplePlace(this.d().config));
+  protected readonly city = linkedSignal(() => this.d().config.WEATHER_CITY);
+  protected readonly asking = signal(false);
+  protected readonly report = linkedSignal({ source: () => { const c = this.d().config; return [this.provider().id, c.WEATHER_LATITUDE, c.WEATHER_LONGITUDE, c.WEATHER_UNITS, c.WEATHER_LANGUAGE].join(); }, computation: () => '' });
   protected readonly busy = signal(false);
   protected readonly places = signal<GeoPlace[]>([]);
   protected open(url: string): void { void invoke('system:openExternal', url); }
   protected coord(key: 'WEATHER_LATITUDE' | 'WEATHER_LONGITUDE', e: Event): void {
     const el = e.target as HTMLInputElement, n = Number(el.value.replace(',', '.'));
-    if (el.value.trim() && Number.isFinite(n)) this.state.setDraft('config', key, n);
+    if (el.value.trim() && Number.isFinite(n)) { this.state.setDraft('config', key, n); this.state.setDraft('config', 'WEATHER_CITY', ''); }
     else { el.value = String(this.d().config[key]); this.state.notify('Use um número, como 45.75', 'warn'); }
   }
   protected async search(): Promise<void> {
     this.busy.set(true);
-    const c = this.d().config;
-    const r = await this.state.attempt(() => invoke('weather:search', this.city(), c.WEATHER_API_KEY, c.WEATHER_LANGUAGE));
+    const r = await this.state.attempt(() => invoke('weather:search', this.city(), this.d().config));
     this.busy.set(false);
     if (r) { this.places.set(r); if (!r.length) this.state.notify('Nenhuma cidade encontrada', 'warn'); }
   }
-  protected pick(p: GeoPlace): void { this.state.setDraft('config', 'WEATHER_LATITUDE', p.lat); this.state.setDraft('config', 'WEATHER_LONGITUDE', p.lon); }
+  protected pick(p: GeoPlace): void { this.state.setDraft('config', 'WEATHER_LATITUDE', p.lat); this.state.setDraft('config', 'WEATHER_LONGITUDE', p.lon); this.state.setDraft('config', 'WEATHER_CITY', p.name); }
+  protected choose(id: string): void { this.state.setDraft('config', 'WEATHER_PROVIDER', id); this.places.set([]); }
+  protected async check(): Promise<void> {
+    this.asking.set(true);
+    const r = await this.state.attempt(() => invoke('weather:now', this.d().config));
+    this.asking.set(false);
+    this.report.set(r ? `${this.d().config.WEATHER_CITY || 'Nesta localização'}: ${r}` : '');
+  }
 }
 
 /** Itens que só este app tem. */

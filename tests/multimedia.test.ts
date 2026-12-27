@@ -46,6 +46,12 @@ test('todo layout tem desenho, e os tamanhos seguem o display', async () => {
   // Um balão do tamanho da tela não sai dela por causa da margem.
   assert.deepEqual(balloonPlace('tl', 50, 320, 480, 320, 480), { x: 0, y: 0, w: 320, h: 480 });
 });
+test('os estilos macOS e Windows existem nos três tipos e trazem as próprias cores', () => {
+  for (const k of KINDS) for (const id of ['mac', 'windows']) {
+    const l = LAYOUTS[k].find((x) => x.id === id);
+    assert.ok(l?.set.background && l.set.color && l.set.accent && l.set.opacity, `${k}: ${id}`);
+  }
+});
 test('o texto do balão quebra na largura e avisa quando foi cortado', () => {
   const w = (t: string) => [...t].length;
   assert.deepEqual(wrapText('um dois três quatro', 8, 5, w), ['um dois', 'três', 'quatro']);
@@ -88,4 +94,17 @@ test('abrir com o computador grava só o próprio arquivo e avisa do programa or
     if (before === undefined) delete process.env['XDG_CONFIG_HOME']; else process.env['XDG_CONFIG_HOME'] = before;
     rmSync(home, { recursive: true, force: true });
   }
+});
+test('a capa é reconhecida pelo conteúdo, e um vídeo do YouTube sempre tem de onde tirar uma', async () => {
+  const { coverSources, sniff } = await import('../electron/modules/music.ts');
+  const head = (t: string) => Uint8Array.from([...t].map((c) => c.charCodeAt(0)));
+  assert.equal(sniff(head('\0\0\0\x20ftypavif\0\0\0\0')), 'image/avif');
+  assert.equal(sniff(head('RIFF\0\0\0\0WEBPVP8 ')), 'image/webp');
+  assert.equal(sniff(head('\xff\xd8\xff')), 'image/jpeg');
+  assert.equal(sniff(head('<!doctype html>')), null);
+  assert.equal(sniff(new Uint8Array()), null);
+  const thumb = 'https://i.ytimg.com/vi/2AIh97PL6-g/mqdefault.jpg';
+  assert.deepEqual(coverSources({ 'mpris:artUrl': 'file:///x.png', 'xesam:url': 'https://www.youtube.com/watch?list=a&v=2AIh97PL6-g&t=3' }), ['file:///x.png', thumb]);
+  assert.deepEqual(coverSources({ 'xesam:url': 'https://youtu.be/2AIh97PL6-g' }), [thumb]);
+  assert.deepEqual(coverSources({ 'xesam:url': 'https://exemplo.com/watch?v=2AIh97PL6-g' }), []);
 });

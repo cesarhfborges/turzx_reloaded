@@ -92,7 +92,8 @@ export class ThemeRenderer {
   private sample(e: ThemeElement, snap: SensorSnapshot, now: number): void {
     let s = this.states.get(e.id);
     if (!s) { s = { at: 0, reading: null, raw: null, history: [] }; this.states.set(e.id, s); }
-    const every = Math.max(0.2, e.interval) * 1000;
+    // Quem espaça as consultas do clima é a configuração; o que chega aparece logo.
+    const every = this.mode === 'live' && e.sensor.startsWith('WEATHER.') ? 1000 : Math.max(0.2, e.interval) * 1000;
     // Sem valor ainda: tenta de novo já no próximo ciclo, em vez de esperar o intervalo todo.
     if (s.at && now - s.at < every - 40 && s.reading && (s.reading.text !== null || s.reading.value !== null)) return;
     const reading = readSensor(e.sensor, snap, e.props, this.locale, this.mode !== 'live');

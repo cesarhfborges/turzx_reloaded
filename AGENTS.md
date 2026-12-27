@@ -33,11 +33,12 @@ O conceito central é o **grupo** (`shared/groups.ts`): painéis ou player de m�
 - **Opção de um tipo de item:** uma linha em `src/app/features/editor/schema.ts`. Com vários itens escolhidos, `commonSections()` mostra só as que todos têm.
 - **Cadeado e cor conforme o valor:** ficam no tema como `LOCKED` e `COLOR_STEPS` (`shared/steps.ts`); o programa original ignora os dois.
 - **Música, volume e avisos:** `electron/modules/multimedia.ts` e `music.ts` conversam com o sistema pelo `busctl` (`electron/core/user-bus.ts`). Nada é lido sem a permissão em Configurações > Multimídia, e os avisos nunca são gravados. Fila, tempo e testes das notificações ficam em `src/app/core/balloons.ts`.
-- **Layout ou tema de cor das notificações:** descreva-o em `LAYOUTS` ou `SKINS` (`shared/multimedia.ts`); cada layout também precisa de um desenho em `DRAWINGS` (`src/app/engine/balloon.ts`, há teste). Avisos, música e volume têm layouts e ajustes separados.
+- **Layout ou tema de cor das notificações:** descreva-o em `LAYOUTS` ou `SKINS` (`shared/multimedia.ts`); cada layout também precisa de um desenho em `DRAWINGS` (`src/app/engine/balloon.ts`, há teste). Avisos, música e volume têm layouts e ajustes separados. Os estilos `mac` e `windows` existem nos três tipos e trazem as próprias cores em `set`; ao sair deles, as cores da pessoa voltam.
 - **Abrir com o computador:** `electron/modules/startup.ts` grava só o próprio arquivo de início; `--hidden` abre direto na bandeja.
 - **Divisórias do editor:** a linha que se arrasta é `src/app/shared/divider.ts`; larguras, mínimos e o ajuste à janela ficam em `src/app/features/editor/panes.ts` (com testes). São preferências do editor, uma por modo.
 - **Unidade de um dado:** `shared/units.ts` diz quais unidades, casas e sufixo servem para cada sensor; um sensor novo precisa entrar em `MEASURES` (há teste). No tema ficam `UNIT` e `DECIMALS`, que o programa original ignora.
 - **Pacotes de temas:** `shared/theme-pack.ts` entende os arranjos de `.zip` que a comunidade publica; `electron/modules/theme-share.ts` lê e grava. Nunca substitui tema nem fonte existente.
+- **Provedor de clima:** descreva-o em `shared/weather.ts` e ensine-o a consultar em `SOURCES` (`electron/modules/weather-providers.ts`, há teste). Ele aparece sozinho em Configurações > Clima e ping; a escolha fica em `WEATHER_PROVIDER` no `config.yaml`, que o programa original ignora.
 - **Display:** estenda `SerialDriver` e acrescente um caso em `tests/drivers.test.ts`.
 
 ## Regras de Angular e PrimeNG
@@ -57,5 +58,5 @@ O conceito central é o **grupo** (`shared/groups.ts`): painéis ou player de m�
 
 - As cotações vêm do CoinGecko e do Yahoo Finance; o do Yahoo não é um serviço oficial e pode mudar.
 - Música, volume e avisos funcionam só no Linux. Foram testados com um tocador e avisos de mentira, em um barramento separado.
-- FPS não tem fonte no Linux. O clima precisa de uma chave do OpenWeatherMap.
+- FPS não tem fonte no Linux. O clima vem do Open-Meteo, sem chave (grátis só para uso não comercial), ou do OpenWeatherMap, com chave.
 - Os displays seriais foram conferidos byte a byte com uma porta falsa, não com o aparelho. Os modelos ligados direto por USB e as versões para Windows e macOS não foram testados.

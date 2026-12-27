@@ -45,6 +45,9 @@ export type Setting = 'place' | 'margin' | 'width' | 'radius' | 'opacity' | 'tit
 export interface Layout { id: string; name: string; set: Partial<Balloon>; uses: Setting[]; /** Tem algo que se mexe sozinho: de quantos em quantos ms redesenhar. */ live?: number }
 const BOX: Setting[] = ['place', 'margin', 'width', 'radius', 'opacity', 'font'];
 const FULL: Partial<Balloon> = { place: 'mc', margin: 0, width: 100, radius: 0 };
+/** Os layouts que lembram um sistema já vêm com as cores dele; os demais usam as que a pessoa escolheu. */
+const MAC = { background: '246, 246, 248', color: '29, 29, 31', accent: '0, 122, 255', opacity: 80 };
+const WIN = { background: '32, 32, 32', color: '255, 255, 255', accent: '96, 205, 255', opacity: 94 };
 export const LAYOUTS: Record<Kind, Layout[]> = {
   notice: [
     { id: 'card', name: 'Cartão', set: { place: 'tc', margin: 10, width: 92, radius: 10, titleSize: 18, textSize: 14, lines: 2 }, uses: [...BOX, 'titleSize', 'textSize', 'lines', 'showBody', 'showApp'] },
@@ -52,6 +55,8 @@ export const LAYOUTS: Record<Kind, Layout[]> = {
     { id: 'chat', name: 'Conversa', set: { place: 'bc', margin: 10, width: 94, radius: 14, titleSize: 16, textSize: 14, lines: 3 }, uses: [...BOX, 'titleSize', 'textSize', 'lines', 'showBody', 'showApp'] },
     { id: 'text', name: 'Só texto', set: { place: 'mc', margin: 10, width: 94, titleSize: 26, textSize: 17, lines: 3 }, uses: ['place', 'margin', 'width', 'font', 'titleSize', 'textSize', 'lines', 'showBody', 'showApp'] },
     { id: 'screen', name: 'Tela cheia', set: { ...FULL, titleSize: 32, textSize: 19, lines: 5 }, uses: ['opacity', 'font', 'titleSize', 'textSize', 'lines', 'showBody', 'showApp'] },
+    { id: 'mac', name: 'Estilo macOS', set: { ...MAC, place: 'tr', margin: 8, width: 95, radius: 18, titleSize: 15, textSize: 14, lines: 3 }, uses: [...BOX, 'titleSize', 'textSize', 'lines', 'showBody', 'showApp'] },
+    { id: 'windows', name: 'Estilo Windows', set: { ...WIN, place: 'br', margin: 8, width: 95, radius: 8, titleSize: 15, textSize: 14, lines: 3 }, uses: [...BOX, 'titleSize', 'textSize', 'lines', 'showBody', 'showApp'] },
   ],
   music: [
     { id: 'player', name: 'Tocador', set: { place: 'bc', margin: 10, width: 94, radius: 14, titleSize: 18, textSize: 14 }, uses: [...BOX, 'titleSize', 'textSize'], live: 1000 },
@@ -60,6 +65,8 @@ export const LAYOUTS: Record<Kind, Layout[]> = {
     { id: 'strip', name: 'Faixa', set: { place: 'bc', margin: 0, width: 100, radius: 0, titleSize: 16, textSize: 14 }, uses: [...BOX, 'titleSize', 'textSize', 'showBody'], live: 250 },
     { id: 'card', name: 'Cartão', set: { place: 'tc', margin: 10, width: 92, radius: 10, titleSize: 18, textSize: 14, lines: 2 }, uses: [...BOX, 'titleSize', 'textSize', 'lines', 'showBody', 'showApp'] },
     { id: 'screen', name: 'Tela cheia', set: { ...FULL, titleSize: 25, textSize: 17 }, uses: ['opacity', 'font', 'titleSize', 'textSize'], live: 1000 },
+    { id: 'mac', name: 'Estilo macOS', set: { ...MAC, place: 'tr', margin: 8, width: 95, radius: 20, titleSize: 16, textSize: 14 }, uses: [...BOX, 'titleSize', 'textSize'], live: 1000 },
+    { id: 'windows', name: 'Estilo Windows', set: { ...WIN, place: 'br', margin: 8, width: 95, radius: 8, titleSize: 17, textSize: 14 }, uses: [...BOX, 'titleSize', 'textSize', 'showApp'], live: 1000 },
   ],
   volume: [
     { id: 'bar', name: 'Barra', set: { place: 'bc', margin: 16, width: 84, radius: 22, titleSize: 20 }, uses: [...BOX, 'titleSize'] },
@@ -68,6 +75,8 @@ export const LAYOUTS: Record<Kind, Layout[]> = {
     { id: 'steps', name: 'Degraus', set: { place: 'bc', margin: 14, width: 88, radius: 12, titleSize: 24 }, uses: [...BOX, 'titleSize'] },
     { id: 'number', name: 'Número', set: { place: 'mc', margin: 12, titleSize: 76, radius: 18 }, uses: ['place', 'margin', 'radius', 'opacity', 'font', 'titleSize'] },
     { id: 'edge', name: 'Linha na borda', set: { place: 'bc', margin: 0, titleSize: 15 }, uses: ['place', 'margin', 'font', 'titleSize'] },
+    { id: 'mac', name: 'Estilo macOS', set: { ...MAC, place: 'bc', margin: 60, width: 56, radius: 20 }, uses: ['place', 'margin', 'width', 'radius', 'opacity'] },
+    { id: 'windows', name: 'Estilo Windows', set: { ...WIN, place: 'bc', margin: 14, width: 62, radius: 8, titleSize: 15 }, uses: [...BOX, 'titleSize'] },
   ],
 };
 export const layoutOf = (kind: Kind, id: string): Layout => LAYOUTS[kind].find((l) => l.id === id) ?? LAYOUTS[kind][0];
@@ -90,6 +99,10 @@ export const SKINS: Skin[] = [
   { id: 'amber', name: 'Âmbar', background: '26, 16, 4', color: '255, 222, 160', accent: '255, 160, 20', opacity: 100 },
   { id: 'wine', name: 'Vinho', background: '52, 10, 26', color: '255, 236, 240', accent: '255, 107, 129', opacity: 100 },
   { id: 'forest', name: 'Floresta', background: '14, 40, 34', color: '232, 250, 240', accent: '255, 209, 102', opacity: 100 },
+  { id: 'mac-light', name: 'macOS claro', ...MAC },
+  { id: 'mac-dark', name: 'macOS escuro', background: '40, 40, 44', color: '255, 255, 255', accent: '10, 132, 255', opacity: 74 },
+  { id: 'win-light', name: 'Windows claro', background: '243, 243, 243', color: '26, 26, 26', accent: '0, 95, 183', opacity: 94 },
+  { id: 'win-dark', name: 'Windows escuro', ...WIN },
 ];
 
 export interface Multimedia {

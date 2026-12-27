@@ -11,7 +11,7 @@
       "kind": "panels",
       "play": "fixed",
       "seconds": 10,
-      "current": "nhso52p5",
+      "current": "biazqhut",
       "orientation": "portrait",
       "items": [
         {
@@ -21,10 +21,22 @@
           "theme": "HtopBash"
         },
         {
-          "id": "nhso52p5",
+          "id": "wj1st64s",
           "enabled": true,
           "seconds": null,
-          "theme": "BigClock"
+          "theme": "3.5-windowslike-tm"
+        },
+        {
+          "id": "ipln631k",
+          "enabled": true,
+          "seconds": null,
+          "theme": "PurpleGraphs"
+        },
+        {
+          "id": "biazqhut",
+          "enabled": true,
+          "seconds": null,
+          "theme": "Asus-portrait"
         }
       ]
     }
@@ -53,58 +65,58 @@
     "balloons": {
       "notice": {
         "on": true,
-        "layout": "strip",
+        "layout": "mac",
         "seconds": 6,
-        "place": "bc",
-        "margin": 0,
-        "width": 100,
+        "place": "tr",
+        "margin": 8,
+        "width": 95,
         "font": "roboto/Roboto-Regular.ttf",
-        "titleSize": 16,
+        "titleSize": 15,
         "textSize": 14,
-        "lines": 5,
-        "background": "4, 14, 8",
-        "color": "190, 255, 205",
-        "accent": "80, 250, 123",
-        "opacity": 100,
-        "radius": 0,
+        "lines": 3,
+        "background": "246, 246, 248",
+        "color": "29, 29, 31",
+        "accent": "0, 122, 255",
+        "opacity": 80,
+        "radius": 18,
         "showApp": true,
         "showBody": true
       },
       "music": {
         "on": true,
-        "layout": "screen",
+        "layout": "mac",
         "seconds": 6,
-        "place": "mc",
-        "margin": 0,
-        "width": 100,
+        "place": "tr",
+        "margin": 8,
+        "width": 95,
         "font": "roboto/Roboto-Regular.ttf",
-        "titleSize": 25,
-        "textSize": 17,
+        "titleSize": 16,
+        "textSize": 14,
         "lines": 2,
-        "background": "4, 14, 8",
-        "color": "190, 255, 205",
-        "accent": "80, 250, 123",
-        "opacity": 100,
-        "radius": 0,
+        "background": "246, 246, 248",
+        "color": "29, 29, 31",
+        "accent": "0, 122, 255",
+        "opacity": 80,
+        "radius": 20,
         "showApp": true,
         "showBody": true
       },
       "volume": {
         "on": true,
-        "layout": "steps",
+        "layout": "mac",
         "seconds": 2,
         "place": "bc",
-        "margin": 14,
-        "width": 88,
+        "margin": 60,
+        "width": 56,
         "font": "roboto/Roboto-Regular.ttf",
-        "titleSize": 24,
+        "titleSize": 15,
         "textSize": 14,
         "lines": 2,
-        "background": "4, 14, 8",
-        "color": "190, 255, 205",
-        "accent": "80, 250, 123",
-        "opacity": 100,
-        "radius": 12,
+        "background": "246, 246, 248",
+        "color": "29, 29, 31",
+        "accent": "0, 122, 255",
+        "opacity": 80,
+        "radius": 20,
         "showApp": true,
         "showBody": true
       }

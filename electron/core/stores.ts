@@ -14,7 +14,7 @@ export function writeAtomic(file: string, data: string | Uint8Array): void {
 const CONFIG_DEFAULT: ConfigData = {
   config: {
     COM_PORT: 'AUTO', THEME: '', HW_SENSORS: 'AUTO', ETH: '', WLO: '', CPU_FAN: 'AUTO', PING: '8.8.8.8', WEATHER_API_KEY: '',
-    WEATHER_LATITUDE: 45.75, WEATHER_LONGITUDE: 4.85, WEATHER_UNITS: 'metric', WEATHER_LANGUAGE: 'en',
+    WEATHER_LATITUDE: 45.75, WEATHER_LONGITUDE: 4.85, WEATHER_UNITS: 'metric', WEATHER_LANGUAGE: 'en', WEATHER_PROVIDER: '', WEATHER_CITY: '', WEATHER_MINUTES: 60,
   },
   display: { REVISION: 'A', BRIGHTNESS: 50, DISPLAY_REVERSE: false, RESET_ON_STARTUP: true },
 };

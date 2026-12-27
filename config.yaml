@@ -9,7 +9,7 @@ config:
   # Theme to use (located in res/themes)
   # Use the name of the folder as value
   # Choose a theme made for your screen size (see DISPLAY_SIZE inside theme.yaml)
-  THEME: BigClock
+  THEME: Asus-portrait
 
   # Hardware sensors reading
   # Choose the appropriate method for reading your hardware sensors:
@@ -23,7 +23,7 @@ config:
   # Linux/MacOS interfaces are named "eth0", "wlan0", "wlp1s0", "enp2s0"...
   # For Windows use the interfaces pretty name: "Ethernet 2", "Wi-Fi", ...
   # Leave the fields empty if the card does not exist on your setup
-  ETH: lo # Ethernet Card
+  ETH: enp7s0 # Ethernet Card
   WLO: ""     # Wi-Fi Card
 
   # CPU fan
@@ -42,12 +42,15 @@ config:
   # You need to subscribe to the 3.0 OneCallAPI that has 1000 free daily calls
   WEATHER_API_KEY: ""
   # Location from which to display the weather. Use for example https://www.latlong.net/ to get latitude/longitude
-  WEATHER_LATITUDE: 45.75
-  WEATHER_LONGITUDE: 4.85
+  WEATHER_LATITUDE: -15.77972
+  WEATHER_LONGITUDE: -47.92972
   # Units used to display temperatures (metric - °C, imperial - °F, standard - °K)
   WEATHER_UNITS: metric
   # Language is used by the API. Find more here https://openweathermap.org/api/one-call-3#multi
-  WEATHER_LANGUAGE: en
+  WEATHER_LANGUAGE: pt_br
+  WEATHER_PROVIDER: ""
+  WEATHER_CITY: Brasília, Distrito Federal, Brasil
+  WEATHER_MINUTES: 60
 
 display:
   # Display revision:

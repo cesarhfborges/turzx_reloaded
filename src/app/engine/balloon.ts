@@ -4,7 +4,7 @@ import { css, type Ctx } from './draw.ts';
 import { wrapText } from './wrap.ts';
 
 export interface BalloonBox { x: number; y: number; w: number; h: number }
-type Brush = Omit<Ctx, 'canvas'>;
+type Brush = Omit<Ctx, 'canvas'> & { canvas: CanvasImageSource };
 type Row = { t: string; size: number; bold?: boolean; color?: string; dim?: boolean };
 type Align = 'left' | 'center' | 'right';
 
@@ -64,14 +64,47 @@ class Pen {
     return b;
   }
   veil(): void { const { ctx } = this; ctx.globalAlpha = Math.max(0, Math.min(1, this.o.opacity / 100)); ctx.fillStyle = this.bg; ctx.fill(); ctx.globalAlpha = 1; }
+  /** Fundo de janela do sistema: o que está atrás aparece desfocado, com um fio claro em volta. */
+  glass(b: BalloonBox): BalloonBox {
+    const { ctx } = this, r = this.o.radius, m = Math.max(4, Math.round(Math.min(this.sw, this.sh) / 32));
+    if (this.o.opacity < 100) {
+      ctx.save();
+      this.path(b.x, b.y, b.w, b.h, r);
+      ctx.clip();
+      ctx.filter = `blur(${m}px)`;
+      const x = Math.max(0, b.x - 2 * m), y = Math.max(0, b.y - 2 * m), w = Math.min(this.sw, b.x + b.w + 2 * m) - x, h = Math.min(this.sh, b.y + b.h + 2 * m) - y;
+      ctx.drawImage(ctx.canvas, x, y, w, h, x, y, w, h);
+      ctx.restore();
+    }
+    this.panel(b);
+    this.path(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1, r);
+    ctx.globalAlpha = 0.18; ctx.strokeStyle = this.fg; ctx.lineWidth = 1; ctx.stroke(); ctx.globalAlpha = 1;
+    return b;
+  }
+  /** Ícone do programa: um quadrado com a primeira letra do nome. */
+  badge(x: number, y: number, s: number, r: number, name: string): void {
+    this.path(x, y, s, s, r);
+    this.ctx.fillStyle = this.hi;
+    this.ctx.fill();
+    this.text({ t: [...name.trim()][0]?.toUpperCase() ?? '!', size: Math.round(s * 0.58), bold: true, color: this.bg }, x + s / 2, y + s / 2 + s * 0.03, 'center');
+  }
+  /** Voltar, tocar ou pausar, avançar. `s` é a altura dos botões. */
+  controls(cx: number, cy: number, s: number): void {
+    const { ctx } = this, h = s / 2, far = s * 2.6;
+    const arrow = (x: number, d: number, k: number) => { ctx.beginPath(); ctx.moveTo(x - d * h * k, cy - h * k); ctx.lineTo(x + d * h * k, cy); ctx.lineTo(x - d * h * k, cy + h * k); ctx.fill(); };
+    ctx.fillStyle = this.fg;
+    if (this.n.music?.status === 'playing') { ctx.fillRect(Math.round(cx - s * 0.36), Math.round(cy - h), Math.round(s * 0.26), Math.round(s)); ctx.fillRect(Math.round(cx + s * 0.1), Math.round(cy - h), Math.round(s * 0.26), Math.round(s)); }
+    else arrow(cx + s * 0.06, 1, 1);
+    for (const d of [-1, 1]) { arrow(cx + d * far, d, 0.72); ctx.fillRect(Math.round(cx + d * (far + h * 0.9) - s * 0.06), Math.round(cy - h * 0.72), Math.max(2, Math.round(s * 0.12)), Math.round(s * 0.72)); }
+  }
   /** Barra de progresso ou de volume. */
-  bar(x: number, y: number, w: number, h: number, k: number): void {
+  bar(x: number, y: number, w: number, h: number, k: number, color = this.hi): void {
     const { ctx } = this;
     this.path(x, y, w, h, h / 2);
     ctx.globalAlpha = 0.22; ctx.fillStyle = this.fg; ctx.fill(); ctx.globalAlpha = 1;
     if (k <= 0) return;
     this.path(x, y, Math.max(h, w * Math.min(1, k)), h, h / 2);
-    ctx.fillStyle = this.hi; ctx.fill();
+    ctx.fillStyle = color; ctx.fill();
   }
   fill(img: ImageBitmap, x: number, y: number, w: number, h: number): void {
     const k = Math.max(w / img.width, h / img.height);
@@ -101,13 +134,13 @@ class Pen {
     ctx.restore();
   }
   /** Tempo, barra e duração. Nada quando o programa não informa a duração. */
-  progress(x: number, y: number, w: number): void {
+  progress(x: number, y: number, w: number, color = this.hi): void {
     const m = this.n.music, size = this.small;
     if (!m?.length) return;
     const at = positionAt(m, this.now), side = this.measure(clock(m.length), size) + size * 0.7, h = Math.max(4, Math.round(size / 3)), mid = y + size * 0.65;
     this.text({ t: clock(at), size, dim: true }, x, mid);
     this.text({ t: clock(m.length), size, dim: true }, x + w, mid, 'right');
-    this.bar(x + side, mid - h / 2, Math.max(10, w - 2 * side), h, at / m.length);
+    this.bar(x + side, mid - h / 2, Math.max(10, w - 2 * side), h, at / m.length, color);
   }
   get small(): number { return Math.max(8, Math.round(this.o.textSize * 0.82)); }
   get timed(): boolean { return !!this.n.music?.length; }
@@ -320,12 +353,85 @@ function thin(p: Pen): BalloonBox {
   return b;
 }
 
+/** Lembra os avisos do macOS: ícone grande à esquerda e a hora no canto. */
+function macNotice(p: Pen): BalloonBox {
+  const { o, n, w } = p, pad = Math.round(o.titleSize * 0.8), s = Math.round(o.titleSize * 2.5), x = s + 2 * pad, room = w - x - pad, when = p.measure('agora', p.small) + p.small;
+  const rows = [
+    ...(o.showApp && n.app && n.title ? p.block(n.app, p.small, room - when, 1, { dim: true }) : []),
+    ...p.block(n.title || n.app, o.titleSize, room - (o.showApp && n.app && n.title ? 0 : when), 1, { bold: true }), ...(o.showBody ? p.block(n.body, o.textSize, room, Math.max(1, o.lines)) : []),
+  ], text = p.high(rows), b = p.glass(p.place(w, Math.max(text, s) + 2 * pad)), top = b.y + (b.h - text) / 2;
+  p.badge(b.x + pad, b.y + (b.h - s) / 2, s, s * 0.24, n.app || n.title);
+  p.rows(rows, b.x + x, top);
+  p.text({ t: 'agora', size: p.small, dim: true }, b.x + b.w - pad, top + Math.round((rows[0]?.size ?? p.small) * 1.3) / 2, 'right');
+  return b;
+}
+/** Lembra os avisos do Windows: linha do programa em cima, com os botões da janelinha, e o texto embaixo. */
+function winNotice(p: Pen): BalloonBox {
+  const { o, n, w } = p, pad = Math.round(o.titleSize * 0.85), room = w - 2 * pad, head = Math.round(p.small * 1.5);
+  const rows = [...p.block(n.title || n.app, o.titleSize, room, 2, { bold: true }), ...(o.showBody ? p.block(n.body, o.textSize, room, Math.max(1, o.lines), { dim: true }) : [])];
+  const b = p.glass(p.place(w, p.high(rows) + head + 2.6 * pad));
+  winHead(p, b, pad, head, o.showApp ? n.app : '');
+  p.rows(rows, b.x + pad, b.y + 1.6 * pad + head);
+  return b;
+}
+function winHead(p: Pen, b: BalloonBox, pad: number, h: number, app: string): void {
+  const { ctx } = p, y = b.y + pad + h / 2, u = h * 0.2, end = b.x + b.w - pad - u;
+  if (app) { p.badge(b.x + pad, b.y + pad, h, h * 0.2, app); p.text({ t: p.wrap(app, p.small, false, b.w - 2 * pad - h * 5, 1)[0] ?? '', size: p.small, dim: true }, b.x + pad + h * 1.45, y); }
+  ctx.fillStyle = ctx.strokeStyle = p.fg;
+  ctx.globalAlpha = 0.75;
+  ctx.lineWidth = Math.max(1, h / 14);
+  ctx.beginPath(); ctx.moveTo(end - u, y - u); ctx.lineTo(end + u, y + u); ctx.moveTo(end + u, y - u); ctx.lineTo(end - u, y + u); ctx.stroke();
+  for (const i of [-1, 0, 1]) { ctx.beginPath(); ctx.arc(end - h * 1.5 + i * h * 0.26, y, Math.max(1, h / 16), 0, 7); ctx.fill(); }
+  ctx.globalAlpha = 1;
+}
+const playerName = (n: Popup): string => n.music?.players.find((x) => x.id === n.music?.player)?.name || n.app;
+/** Lembra o "Tocando agora" do macOS. */
+function macMusic(p: Pen): BalloonBox {
+  const { o, n, w } = p, pad = Math.round(o.titleSize * 0.9), s = Math.round(Math.min(w * 0.3, o.titleSize * 3.6)), room = w - 3 * pad - s, btn = Math.round(o.titleSize * 1.15), line = p.timed ? Math.round(p.small * 1.3) + pad * 0.8 : 0;
+  const rows = [...p.block(n.title, o.titleSize, room, 2, { bold: true }), ...p.block(n.body, o.textSize, room, 1, { dim: true })], text = p.high(rows), top = Math.max(s, text);
+  const b = p.glass(p.place(w, top + line + btn + 3 * pad));
+  p.art(b.x + pad, b.y + pad + (top - s) / 2, s, s * 0.14);
+  p.rows(rows, b.x + 2 * pad + s, b.y + pad + (top - text) / 2);
+  p.progress(b.x + pad, b.y + 1.8 * pad + top, b.w - 2 * pad, p.fg);
+  p.controls(b.x + b.w / 2, b.y + b.h - pad - btn / 2, btn);
+  return b;
+}
+/** Lembra o cartão de mídia do Windows: programa em cima, capa à direita e botões no pé. */
+function winMusic(p: Pen): BalloonBox {
+  const { o, n, w } = p, pad = Math.round(o.titleSize * 0.8), head = Math.round(p.small * 1.5), s = Math.round(Math.min(w * 0.3, o.titleSize * 3.8)), room = w - 3 * pad - s, btn = Math.round(o.titleSize * 0.95), line = p.timed ? Math.round(p.small * 1.3) + pad : 0;
+  const app = o.showApp ? playerName(n) : '', up = app ? head + pad * 0.6 : 0;
+  const rows = [...p.block(n.title, o.titleSize, room, 2, { bold: true }), ...p.block(n.body, o.textSize, room, 1, { dim: true })], text = p.high(rows), top = Math.max(s, up + text), b = p.glass(p.place(w, top + line + btn + 3 * pad));
+  if (app) { p.badge(b.x + pad, b.y + pad, head, head * 0.2, app); p.text({ t: p.wrap(app, p.small, false, room - head * 1.45, 1)[0] ?? '', size: p.small, dim: true }, b.x + pad + head * 1.45, b.y + pad + head / 2); }
+  p.rows(rows, b.x + pad, b.y + pad + up + (top - up - text) / 2);
+  p.art(b.x + b.w - pad - s, b.y + pad + (top - s) / 2, s, Math.min(o.radius * 0.5, s / 8));
+  p.progress(b.x + pad, b.y + 2 * pad + top, b.w - 2 * pad);
+  p.controls(b.x + b.w / 2, b.y + b.h - pad - btn / 2, btn);
+  return b;
+}
+/** Lembra o quadro de volume do macOS: alto-falante grande e 16 pontinhos. */
+function macVolume(p: Pen): BalloonBox {
+  const { ctx } = p, s = Math.min(p.w, p.sh * 0.9), b = p.glass(p.place(s, s)), n = 16, pad = b.w * 0.1, step = (b.w - 2 * pad) / n, h = Math.max(4, b.w * 0.045), y = b.y + b.h - pad - h, on = Math.ceil(p.level * n - 0.001);
+  p.speaker(b.x + b.w / 2, b.y + b.h * 0.42, b.w * 0.46, p.fg);
+  for (let i = 0; i < n; i++) { ctx.globalAlpha = i < on ? 1 : 0.18; ctx.fillStyle = p.fg; ctx.fillRect(b.x + pad + i * step, y, Math.max(1, step * 0.8), h); }
+  ctx.globalAlpha = 1;
+  return b;
+}
+/** Lembra o volume do Windows 11: uma pastilha baixa com linha fina e o número sem o sinal de porcentagem. */
+function winVolume(p: Pen): BalloonBox {
+  const { o, n } = p, size = o.titleSize, h = Math.round(size * 2.9), b = p.glass(p.place(p.w, h)), mid = b.y + b.h / 2, pad = size, icon = size * 1.3, num = p.measure('100', size), t = Math.max(3, Math.round(size * 0.27));
+  p.speaker(b.x + pad + icon / 2, mid, icon, p.fg);
+  const x = b.x + pad * 1.8 + icon, end = b.x + b.w - pad;
+  p.bar(x, mid - t / 2, Math.max(10, end - num - pad * 0.8 - x), t, p.level);
+  p.text({ t: String(n.muted ? 0 : Math.round(n.level ?? 0)), size }, end - num / 2, mid, 'center');
+  return b;
+}
+
 type Drawing = (p: Pen) => BalloonBox;
 /** Um desenho para cada layout de shared/multimedia.ts (há teste). */
 export const DRAWINGS: Record<Kind, Record<string, Drawing>> = {
-  notice: { card, strip, chat, text, screen },
-  music: { player, poster, vinyl, strip, card, screen: stage },
-  volume: { bar: volBar, column, ring, steps, number, edge: thin },
+  notice: { card, strip, chat, text, screen, mac: macNotice, windows: winNotice },
+  music: { player, poster, vinyl, strip, card, screen: stage, mac: macMusic, windows: winMusic },
+  volume: { bar: volBar, column, ring, steps, number, edge: thin, mac: macVolume, windows: winVolume },
 };
 export function drawBalloon(ctx: Brush, sw: number, sh: number, o: Balloon, n: Popup, family: string, cover: ImageBitmap | null, now = Date.now()): BalloonBox {
   ctx.save();

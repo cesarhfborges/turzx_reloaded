@@ -60,12 +60,12 @@ import { LayoutTile } from './layout-tile';
             </div>
           }
           @if (uses('margin')) { <label for="b-margin">Distância da borda</label><p-inputnumber inputId="b-margin" [showButtons]="true" [min]="0" [max]="400" suffix=" px" [ngModel]="b().margin" (ngModelChange)="num('margin', $event)" /> }
-          @if (uses('width')) { <span>{{ kind() === 'volume' && layout().id === 'ring' ? 'Tamanho' : 'Largura' }}</span><div class="row"><p-slider class="grow" ariaLabel="Largura" [min]="10" [max]="100" [ngModel]="b().width" (ngModelChange)="set({ width: $event })" /><span class="pct">{{ b().width }}%</span></div> }
+          @if (uses('width')) { <span>{{ kind() === 'volume' && ['ring', 'mac'].includes(layout().id) ? 'Tamanho' : 'Largura' }}</span><div class="row"><p-slider class="grow" ariaLabel="Largura" [min]="10" [max]="100" [ngModel]="b().width" (ngModelChange)="set({ width: $event })" /><span class="pct">{{ b().width }}%</span></div> }
           @if (uses('radius')) { <label for="b-radius">Cantos arredondados</label><p-inputnumber inputId="b-radius" [showButtons]="true" [min]="0" [max]="100" suffix=" px" [ngModel]="b().radius" (ngModelChange)="num('radius', $event)" /> }
 
-          <h3 class="wide">Texto</h3>
-          <label for="b-font">Fonte</label><p-select inputId="b-font" [options]="fonts()" [filter]="true" [virtualScroll]="true" [virtualScrollItemSize]="36" [ngModel]="b().font" (ngModelChange)="set({ font: $event })" appendTo="body" />
-          <label for="b-title">{{ kind() === 'volume' ? 'Tamanho do número' : 'Tamanho do título' }}</label><p-inputnumber inputId="b-title" [showButtons]="true" [min]="8" [max]="300" suffix=" px" [ngModel]="b().titleSize" (ngModelChange)="num('titleSize', $event)" />
+          @if (uses('font')) { <h3 class="wide">Texto</h3>
+            <label for="b-font">Fonte</label><p-select inputId="b-font" [options]="fonts()" [filter]="true" [virtualScroll]="true" [virtualScrollItemSize]="36" [ngModel]="b().font" (ngModelChange)="set({ font: $event })" appendTo="body" /> }
+          @if (uses('titleSize')) { <label for="b-title">{{ kind() === 'volume' ? 'Tamanho do número' : 'Tamanho do título' }}</label><p-inputnumber inputId="b-title" [showButtons]="true" [min]="8" [max]="300" suffix=" px" [ngModel]="b().titleSize" (ngModelChange)="num('titleSize', $event)" /> }
           @if (uses('textSize')) { <label for="b-text">Tamanho do texto</label><p-inputnumber inputId="b-text" [showButtons]="true" [min]="8" [max]="100" suffix=" px" [ngModel]="b().textSize" (ngModelChange)="num('textSize', $event)" /> }
           @if (uses('showBody')) { <span>{{ kind() === 'music' ? 'Mostrar o artista' : 'Mostrar o texto do aviso' }}</span><p-toggleswitch [ariaLabel]="kind() === 'music' ? 'Mostrar o artista' : 'Mostrar o texto do aviso'" [ngModel]="b().showBody" (ngModelChange)="set({ showBody: $event })" /> }
           @if (uses('lines')) { <label for="b-lines">Máximo de linhas</label><p-inputnumber inputId="b-lines" [showButtons]="true" [disabled]="!b().showBody" [min]="1" [max]="10" [ngModel]="b().lines" (ngModelChange)="num('lines', $event)" /> }
@@ -190,7 +190,15 @@ export class BalloonForm {
   private flush(): Promise<void> { clearTimeout(this.timer); this.timer = undefined; return this.media.save({ balloons: this.list() }); }
   /** Lado menor do display, para os tamanhos saírem na proporção dele. */
   private short(): number { const { width, height } = this.player.renderer.canvas; return Math.min(width, height); }
-  protected choose(l: Layout): void { if (l.id !== this.layout().id) this.set({ ...layoutSet(l, this.short()), layout: l.id }); }
+  /** Cores da pessoa antes de um layout que traz as próprias: voltam quando ela sai dele sem ter mexido nas cores. */
+  private readonly before: Partial<Record<Kind, Partial<Balloon>>> = {};
+  protected choose(l: Layout): void {
+    const now = this.layout(), b = this.b(), k = this.kind();
+    if (l.id === now.id) return;
+    const { background, color, accent, opacity } = b, untouched = !!now.set.background && background === now.set.background && color === now.set.color && accent === now.set.accent;
+    if (!untouched) this.before[k] = { background, color, accent, opacity };
+    this.set({ ...(untouched ? this.before[k] : {}), ...layoutSet(l, this.short()), layout: l.id });
+  }
   protected wears(s: Skin): boolean { const b = this.b(); return b.background === s.background && b.color === s.color && b.accent === s.accent; }
   protected dress({ background, color, accent, opacity }: Skin): void { this.set({ background, color, accent, opacity }); }
   protected spread(): void {
