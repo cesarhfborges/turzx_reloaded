@@ -8,6 +8,7 @@ import { Textarea } from 'primeng/textarea';
 import { ToggleSwitch } from 'primeng/toggleswitch';
 import { sensorDef, SIZES } from '@shared/catalog';
 import { backgroundOf, changeSource, moveToGroup, TYPE_LABEL, type ThemeElement } from '@shared/theme';
+import { unitOf } from '@shared/units';
 import { yamlSet } from '@shared/yaml-edit';
 import { solidBackground } from '../../engine/preview';
 import { EditorStore } from './editor-store';
@@ -52,7 +53,7 @@ import { hasBackdrop, sectionsOf, type Field } from './schema';
                 @case ('bool') { <p-toggleswitch [inputId]="'p-' + f.key" [ngModel]="e.props[f.key] ?? f.def" (ngModelChange)="set(e, f.key, $event)" /> }
                 @case ('lines') { <textarea pTextarea rows="2" [id]="'p-' + f.key" [ngModel]="'' + (e.props[f.key] ?? '')" (ngModelChange)="set(e, f.key, $event)"></textarea> }
                 @case ('text') { <input pInputText [id]="'p-' + f.key" list="formats" [ngModel]="e.props[f.key] ?? f.def" (change)="text(e, f.key, $event)" /> }
-                @case ('select') { <p-select [inputId]="'p-' + f.key" [options]="choices(e, f)" optionLabel="label" optionValue="value" [ngModel]="e.props[f.key] ?? f.def" (ngModelChange)="set(e, f.key, $event || undefined)" appendTo="body" /> }
+                @case ('select') { <p-select [inputId]="'p-' + f.key" [options]="choices(e, f)" optionLabel="label" optionValue="value" [ngModel]="picked(e, f)" (ngModelChange)="set(e, f.key, f.key === 'UNIT' && $event === f.def ? undefined : $event || undefined)" appendTo="body" /> }
                 @case ('font') {
                   <div class="row"><p-select class="grow" [inputId]="'p-' + f.key" [options]="fonts(e, f)" [filter]="true" [virtualScroll]="true" [virtualScrollItemSize]="36" [ngModel]="e.props[f.key] ?? f.def" (ngModelChange)="set(e, f.key, $event)" appendTo="body" />
                     <p-button icon="pi pi-paperclip" severity="secondary" ariaLabel="Anexar fonte" title="Anexar uma fonte do computador" (onClick)="attachFont(e, f.key)" /></div>
@@ -131,7 +132,9 @@ export class Inspector {
   }
   protected interval(e: ThemeElement, v: number): void { if (e.intervalPath && v !== e.interval) this.st.commit(yamlSet(this.st.text(), e.intervalPath, v), `${e.id}:interval`); }
   private withCurrent<T>(list: T[], v: unknown, make: (s: string) => T, same: (t: T) => boolean): T[] { return v === undefined || v === null || list.some(same) ? list : [make(String(v)), ...list]; }
-  protected choices(e: ThemeElement, f: Field) { const v = e.props[f.key]; return this.withCurrent(f.options ?? [], v, (s) => ({ value: s, label: s }), (o) => o.value === v); }
+  /** Uma unidade que não serve para o dado não vale, e por isso também não aparece. */
+  protected picked(e: ThemeElement, f: Field): unknown { return f.key === 'UNIT' ? unitOf(e.sensor, e.props).id : e.props[f.key] ?? f.def; }
+  protected choices(e: ThemeElement, f: Field) { const v = this.picked(e, f); return this.withCurrent(f.options ?? [], v, (s) => ({ value: s, label: s }), (o) => o.value === v); }
   protected fonts(e: ThemeElement, f: Field) { const v = e.props[f.key] ?? f.def; return this.withCurrent(this.st.fonts(), v, (s) => s, (o) => o === v); }
   protected files(e: ThemeElement, f: Field) { const v = e.props[f.key]; return this.withCurrent(this.st.files().filter((x) => f.files!.test(x)), v, (s) => s, (o) => o === v); }
   protected async attachFont(e: ThemeElement, key: string): Promise<void> { const f = await this.st.importFonts(); if (f) this.set(e, key, f); }

@@ -47,6 +47,8 @@ export interface ThemeInfo {
   name: string; author: string; size: string; orientation: 'portrait' | 'landscape'; led: string;
   hasPreview: boolean; mtime: number; error?: string;
 }
+/** Resultado de uma importação: o que entrou e o que a pessoa precisa saber. */
+export interface ThemeImport { added: string[]; fonts: number; missing: string[]; problems: string[] }
 export interface PortInfo { path: string; label: string }
 export interface FanInfo { id: string; percent: number; rpm: number }
 export interface SystemInfo {
@@ -82,6 +84,8 @@ export interface IpcApi {
   'themes:importAsset': (name: string, kind: 'image' | 'gif' | 'video') => string | null;
   'themes:writeAsset': (name: string, file: string, data: Uint8Array) => string;
   'themes:openFolder': (name?: string) => void;
+  'themes:import': (from: 'zip' | 'folder') => ThemeImport | null;
+  'themes:export': (name: string) => { file: string; extras: boolean } | null;
   'media:import': () => string[];
   'media:release': (files: string[]) => void;
   'fonts:list': () => string[];

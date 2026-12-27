@@ -4,6 +4,7 @@
  * do mesmo dado, grupos com nome) fica nas seções extras `items:` e `groups:`, que o programa original ignora.
  */
 import { CATEGORIES, DATA_TYPES, SLOTS, screenSize, sensorDef, type ItemType } from './catalog.ts';
+import { fitUnits } from './units.ts';
 import { parseYaml, yamlDelete, yamlSet, yamlSetMany, type YamlPath } from './yaml-edit.ts';
 
 export type Props = Record<string, any>;
@@ -235,8 +236,12 @@ export function setVisible(text: string, els: ThemeElement[], on: boolean): stri
   return text;
 }
 export function changeSource(text: string, e: ThemeElement, sensor: string): { text: string; id: string } {
-  if (e.extra) return { text: yamlSet(text, [...e.path, 'SOURCE'], sensor), id: e.id };
-  const { NAME: _name, ...props } = e.props;
+  const fits = fitUnits(sensor, e.props);
+  if (e.extra) {
+    for (const k of ['UNIT', 'DECIMALS']) if (k in e.props && !(k in fits)) text = yamlDelete(text, [...e.path, k]);
+    return { text: yamlSet(text, [...e.path, 'SOURCE'], sensor), id: e.id };
+  }
+  const { NAME: _name, ...props } = fits;
   const group = e.group === sensorDef(e.sensor).category ? undefined : e.group;
   return addElement(removeElements(text, [e]), { type: e.type, sensor, props: { ...props, SHOW: true }, group });
 }

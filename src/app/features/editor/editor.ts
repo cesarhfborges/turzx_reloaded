@@ -18,7 +18,7 @@ import { Tree } from './tree';
 type View = 'visual' | 'split' | 'code';
 const ARROWS: Record<string, [number, number]> = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
 
-/** Terceiro passo: editar uma tela do grupo, com o mouse, pelos campos ou pelo código. */
+/** Terceiro passo: editar uma tela do grupo ou um tema da lista, com o mouse, pelos campos ou pelo código. */
 @Component({
   selector: 'app-editor',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -27,7 +27,9 @@ const ARROWS: Record<string, [number, number]> = { ArrowUp: [0, -1], ArrowDown: 
   host: { '(document:keydown)': 'key($event)' },
   template: `
     <div class="bar">
-      <nav aria-label="Onde estou"><a class="link" routerLink="/grupos">Grupos</a> <i class="pi pi-angle-right muted"></i> <a class="link" [routerLink]="['/grupos', id()]">{{ group()?.name }}</a> <i class="pi pi-angle-right muted"></i></nav>
+      <nav aria-label="Onde estou">
+        @if (id()) { <a class="link" routerLink="/grupos">Grupos</a> <i class="pi pi-angle-right muted"></i> <a class="link" [routerLink]="['/grupos', id()]">{{ group()?.name }}</a> } @else { <a class="link" routerLink="/temas">Temas</a> }
+        <i class="pi pi-angle-right muted"></i></nav>
       <p-select class="which" ariaLabel="Tela em edição" [options]="names()" [filter]="names().length > 8" [ngModel]="chosen()" (ngModelChange)="go($event)" appendTo="body" />
       <span class="grow"></span>
       <p-button icon="pi pi-undo" [text]="true" severity="secondary" ariaLabel="Desfazer" title="Desfazer (Ctrl+Z)" [disabled]="!st.canUndo()" (onClick)="st.undo()" />
@@ -62,12 +64,12 @@ export class Editor {
   private readonly groups = inject(Groups);
   private readonly router = inject(Router);
   private readonly unsaved = inject(Unsaved);
-  /** Vêm do endereço: /grupos/:id/tela/:theme. */
-  readonly id = input.required<string>();
+  /** Vêm do endereço: /grupos/:id/tela/:theme ou, direto da lista de temas, /temas/:theme. */
+  readonly id = input<string>();
   readonly theme = input.required<string>();
   protected readonly group = computed(() => this.groups.byId(this.id()));
   protected readonly item = computed(() => this.group()?.items.find((i) => i.theme === this.theme()));
-  protected readonly names = computed(() => { const g = this.group(), l = g ? this.groups.items(g).map((i) => i.theme!) : []; return l.includes(this.theme()) ? l : [this.theme(), ...l]; });
+  protected readonly names = computed(() => { const g = this.group(), l = g ? this.groups.items(g).map((i) => i.theme!) : this.id() ? [] : this.state.themes().map((t) => t.name); return l.includes(this.theme()) ? l : [this.theme(), ...l]; });
   protected readonly views = [{ value: 'visual', label: 'Visual' }, { value: 'split', label: 'Dividido' }, { value: 'code', label: 'Código' }];
   protected readonly modes = [{ value: 'live', label: 'Dados reais' }, { value: 'static', label: 'Dados de exemplo' }, { value: 'random', label: 'Dados aleatórios' }];
   protected readonly view = signal<View>((localStorage.getItem('editor:modo') as View | null) ?? 'visual');
@@ -78,7 +80,7 @@ export class Editor {
   protected readonly chosen = linkedSignal(() => this.st.name());
   protected async go(name: string): Promise<void> {
     this.chosen.set(name);
-    if ((await this.router.navigate(['/grupos', this.id(), 'tela', name])) === false) this.chosen.set(this.st.name());
+    if ((await this.router.navigate(this.id() ? ['/grupos', this.id(), 'tela', name] : ['/temas', name])) === false) this.chosen.set(this.st.name());
   }
   protected discard(): void { this.st.discard(); this.state.notify('Alterações descartadas. Desfazer (Ctrl+Z) traz de volta.', 'info'); }
   protected show(v: View): void { this.view.set(v); localStorage.setItem('editor:modo', v); }

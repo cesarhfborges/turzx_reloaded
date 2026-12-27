@@ -3,7 +3,11 @@ import { fixed } from '@shared/pynum';
 import type { Props } from '@shared/theme';
 
 export type Ctx = OffscreenCanvasRenderingContext2D;
-export interface Box { x: number; y: number; w: number; h: number }
+export interface Box {
+  x: number; y: number; w: number; h: number;
+  /** O que o editor contorna e compara: as letras que se veem ou, em um número com mínimo de caracteres, a caixa inteira desse mínimo. */
+  ink?: Box;
+}
 export interface Scene {
   ctx: Ctx; width: number; height: number;
   font(path: string): string | null;
@@ -46,6 +50,30 @@ function ink(ctx: Ctx, text: string): Ink {
     bottom: Math.round(m.actualBoundingBoxDescent), advance: m.width, asc: Math.round(m.fontBoundingBoxAscent), desc: Math.round(m.fontBoundingBoxDescent),
   };
 }
+/** Retângulo das letras desenhadas. Uma beirada quase transparente (menos de 1/4 de ponto) não conta. */
+function visible(ctx: Ctx, lines: { t: string; x: number; y: number }[]): Box | undefined {
+  let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
+  for (const q of lines) {
+    const word = q.t.trim();
+    if (!word) continue;
+    const m = ctx.measureText(word), x = q.x + ctx.measureText(q.t.slice(0, q.t.indexOf(word))).width;
+    l = Math.min(l, x - m.actualBoundingBoxLeft); r = Math.max(r, x + m.actualBoundingBoxRight);
+    t = Math.min(t, q.y - m.actualBoundingBoxAscent); b = Math.max(b, q.y + m.actualBoundingBoxDescent);
+  }
+  if (l === Infinity) return undefined;
+  const x = Math.floor(l + 0.25), y = Math.floor(t + 0.25);
+  return { x, y, w: Math.max(1, Math.ceil(r - 0.25) - x), h: Math.max(1, Math.ceil(b - 0.25) - y) };
+}
+/** Tira de uma área reservada (WIDTH) os lados onde não há letra. Até 2 pontos é a folga normal da fonte, e o lado fica. */
+export function trimmed(slot: Box, ink: Box | undefined): Box {
+  if (!ink) return slot;
+  const cut = (from: number, size: number, a: number, len: number): [number, number] => {
+    const start = a - from > 2 ? a : from, end = from + size - (a + len) > 2 ? a + len : from + size;
+    return [start, Math.max(1, end - start)];
+  };
+  const [x, w] = cut(slot.x, slot.w, ink.x, ink.w), [y, h] = cut(slot.y, slot.h, ink.y, ink.h);
+  return { x, y, w, h };
+}
 function setFont(s: Scene, path: string, size: number): boolean {
   const f = s.font(path);
   if (!f) return false;
@@ -56,7 +84,7 @@ function setFont(s: Scene, path: string, size: number): boolean {
 }
 
 /** Âncora de duas letras. Horizontal: l, m, r. Vertical: a (linha alta), t (topo da tinta), m, s (linha de base), b, d. */
-export function drawText(s: Scene, p: Props, text: string, color?: string): Box | null {
+export function drawText(s: Scene, p: Props, text: string, color?: string, cell?: string): Box | null {
   const size = num(p['FONT_SIZE'], 10);
   if (!text || !setFont(s, String(p['FONT'] ?? 'roboto-mono/RobotoMono-Regular.ttf'), size)) return null;
   const { ctx } = s;
@@ -86,9 +114,20 @@ export function drawText(s: Scene, p: Props, text: string, color?: string): Box 
     const t = Math.floor(base + first.top), b = Math.ceil(base + extra + lines[lines.length - 1].m.bottom);
     box = { x: l, y: t, w: Math.max(1, r - l), h: Math.max(1, b - t) };
   }
+  const put = lines.map((l, i) => ({ t: l.t, x: Math.round(at[i]), y: Math.round(base + i * lineHeight) }));
+  const letters = visible(ctx, put);
+  let seen = visible(ctx, cell ? [...put, { ...put[0], t: cell }] : put);
+  if (cell && seen) {
+    // Largura do mínimo de caracteres, presa no ponto de apoio: ela só cresce se o valor passar do mínimo.
+    const w = Math.max(wide, ctx.measureText(cell).width), left = Math.round(h0 === 'm' ? x - w / 2 : h0 === 'r' ? x - w : x);
+    seen = { ...seen, x: left, w: Math.max(1, Math.round(left + w) - left) };
+  }
+  box.ink = fixed ? trimmed(slot, seen) : seen;
   ctx.save();
   if (!(p['TRANSPARENT'] ?? s.transparent)) { ctx.beginPath(); ctx.rect(box.x, box.y, box.w, box.h); ctx.clip(); }
-  backdrop(s, p, box, '255, 255, 255');
+  // Com casas decimais (que o original não tem) a caixa cresce: a parte vazia dela não pode apagar o vizinho.
+  const from = cell && letters && p['DECIMALS'] !== undefined ? Math.max(box.x, letters.x) : box.x;
+  backdrop(s, p, { ...box, x: from, w: box.x + box.w - from }, '255, 255, 255');
   ctx.fillStyle = color ?? css(p['FONT_COLOR']);
   lines.forEach((l, i) => ctx.fillText(l.t, Math.round(at[i]), Math.round(base + i * lineHeight)));
   ctx.restore();

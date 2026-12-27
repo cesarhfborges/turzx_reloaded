@@ -10,7 +10,7 @@ export const customSensorsModule: AppModule = {
     let wanted: string[] = [];
     // Os dois exemplos do programa original, usados pelo tema CustomDataExample.
     ctx.bus.emit('sensors:publish', {
-      'CUSTOM.ExampleCustomNumericData': 75.845, 'CUSTOM.ExampleCustomNumericData#text': ' 75.8%',
+      'CUSTOM.ExampleCustomNumericData': 75.845, 'CUSTOM.ExampleCustomNumericData#text': ' 75.8%', 'CUSTOM.ExampleCustomNumericData#suffix': '%',
       'CUSTOM.ExampleCustomTextOnlyData': `Node: ${process.versions.node}`,
     });
     ctx.bus.on('sensors:need', (ids: string[]) => { wanted = ids; });
@@ -22,7 +22,7 @@ export const customSensorsModule: AppModule = {
         exec(c.command, { timeout: 10_000, windowsHide: true }, (err, out) => {
           const text = String(out).trim().split('\n')[0] ?? '';
           const n = parseFloat(text.replace(',', '.').match(/-?\d+(\.\d+)?/)?.[0] ?? 'NaN');
-          ctx.bus.emit('sensors:publish', { [id]: err ? null : Number.isNaN(n) ? text : n, [`${id}#text`]: err ? null : text + c.unit });
+          ctx.bus.emit('sensors:publish', { [id]: err ? null : Number.isNaN(n) ? text : n, [`${id}#text`]: err ? null : text + c.unit, [`${id}#suffix`]: c.unit });
         });
       }
     }, 1000);

@@ -18,16 +18,20 @@ Monitor de sistema e editor de telas para displays USB-C. Angular 21, PrimeNG 21
 | `electron/modules` | Um arquivo por recurso: sensores, mercado, clima, temas, mídia, display |
 | `electron/drivers` | Comunicação com cada modelo de display |
 | `src/app/engine` | Desenho das telas |
-| `src/app/features` | Páginas: Painel, Grupos, Editor, Configurações |
+| `src/app/features` | Páginas: Painel, Grupos, Temas, Editor, Configurações |
 
 O conceito central é o **grupo** (`shared/groups.ts`): painéis ou player de mídia. O Painel só escolhe o grupo e como ele toca. Configurações de display e de monitoramento ficam apenas em Configurações.
 
 ## Acrescentar
 
 - **Página:** uma linha em `src/app/features/registry.ts`; com `menu: true` ela entra no menu do topo.
+- **Barra de status:** `src/app/shared/status-bar.ts`, o rodapé do app (display, o que está no ar, avisos, aparência, versão). O que some em janela estreita leva a classe `low`.
 - **Recurso do processo principal:** implemente `AppModule` (`electron/core/context.ts`), inclua em `electron/modules/index.ts` e declare os canais em `IpcApi` (`shared/types.ts`).
 - **Sensor:** descreva-o em `shared/catalog.ts` e entregue o valor em um módulo. Ele aparece sozinho como origem de dados no editor.
 - **Algo que se edita e se salva:** registre em `Unsaved.watch()` (`src/app/core/unsaved.ts`). Fechar a janela, sair do app ou trocar de página passa a perguntar entre salvar, descartar e continuar. Nunca recupere rascunhos depois de fechar.
+- **Auxílio visual do editor (régua, linhas guia):** a conta fica em `src/app/features/editor/guides.ts` (com testes) e as opções em `aids.ts`. São preferências do editor e nunca vão para o tema.
+- **Unidade de um dado:** `shared/units.ts` diz quais unidades, casas e sufixo servem para cada sensor; um sensor novo precisa entrar em `MEASURES` (há teste). No tema ficam `UNIT` e `DECIMALS`, que o programa original ignora.
+- **Pacotes de temas:** `shared/theme-pack.ts` entende os arranjos de `.zip` que a comunidade publica; `electron/modules/theme-share.ts` lê e grava. Nunca substitui tema nem fonte existente.
 - **Display:** estenda `SerialDriver` e acrescente um caso em `tests/drivers.test.ts`.
 
 ## Regras de Angular e PrimeNG

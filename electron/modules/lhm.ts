@@ -13,6 +13,7 @@ export function mapLhm(root: Node): SensorSnapshot {
     'CPU.PERCENTAGE': value(find(/cpu.*\/load\//, /^CPU Total/)),
     'CPU.TEMPERATURE': value(find(/cpu.*\/temperature\//, /Package|Tctl|Core Average/)),
     'CPU.FAN_SPEED': value(find(/\/control\//, /CPU/i)),
+    'CPU.FAN_SPEED#rpm': value(find(/\/fan\//, /CPU/i)),
     'GPU.PERCENTAGE': value(find(/gpu.*\/load\//, /GPU Core/)),
     'GPU.TEMPERATURE': value(find(/gpu.*\/temperature\//, /GPU Core/)),
     'GPU.MEMORY_USED': value(find(/gpu.*\/smalldata\//, /Memory Used/)),

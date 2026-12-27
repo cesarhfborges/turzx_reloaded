@@ -1,29 +1,26 @@
 import { CdkDrag, CdkDragHandle, CdkDropList, type CdkDragDrop } from '@angular/cdk/drag-drop';
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { ConfirmationService, type MenuItem } from 'primeng/api';
+import type { MenuItem } from 'primeng/api';
 import { Button } from 'primeng/button';
-import { Dialog } from 'primeng/dialog';
 import { InputNumber } from 'primeng/inputnumber';
-import { InputText } from 'primeng/inputtext';
 import { Menu } from 'primeng/menu';
 import { Select } from 'primeng/select';
 import { itemName } from '@shared/groups';
 import type { GroupItem } from '@shared/types';
-import { AppState } from '../../core/app-state';
-import { invoke } from '../../core/desktop';
 import { Groups } from '../../core/groups';
 import { Player } from '../../core/player';
 import { ItemThumb } from '../../shared/item-thumb';
 import { PlayMode } from '../../shared/play-mode';
+import { ThemeActions } from '../../shared/theme-actions';
 import { AddScreens } from './add-screens';
 
 /** Segundo passo: as telas de um grupo. Arrastar ordena, clicar em um painel abre o editor. */
 @Component({
   selector: 'app-group-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AddScreens, Button, CdkDrag, CdkDragHandle, CdkDropList, Dialog, FormsModule, InputNumber, InputText, ItemThumb, Menu, PlayMode, RouterLink, Select],
+  imports: [AddScreens, Button, CdkDrag, CdkDragHandle, CdkDropList, FormsModule, InputNumber, ItemThumb, Menu, PlayMode, RouterLink, Select, ThemeActions],
   template: `
     @if (group(); as g) {
       <div class="bar">
@@ -59,10 +56,7 @@ import { AddScreens } from './add-screens';
       </div>
       <p-menu #menu [model]="actions()" [popup]="true" appendTo="body" />
       <app-add-screens [(open)]="adding" [group]="g" />
-      <p-dialog [header]="ask() === 'copy' ? 'Duplicar tela' : 'Renomear tela'" [visible]="!!ask()" (visibleChange)="ask.set('')" [modal]="true" [draggable]="false" [dismissableMask]="true" [style]="{ width: '420px' }">
-        <div class="form"><label for="t-name">Nome</label><input pInputText id="t-name" autocomplete="off" [ngModel]="name()" (ngModelChange)="name.set($event)" (keydown.enter)="confirm()" /></div>
-        <ng-template #footer><p-button label="Confirmar" [disabled]="!name().trim()" (onClick)="confirm()" /></ng-template>
-      </p-dialog>
+      <app-theme-actions (copied)="groups.addThemes(g.id, [$event])" />
     } @else { <p class="muted">Este grupo não existe mais. <a class="link" routerLink="/grupos">Ver todos os grupos</a></p> }
   `,
   styles: `
@@ -75,11 +69,9 @@ import { AddScreens } from './add-screens';
   `,
 })
 export class GroupDetail {
-  protected readonly state = inject(AppState);
   protected readonly groups = inject(Groups);
   protected readonly player = inject(Player);
   private readonly router = inject(Router);
-  private readonly confirmer = inject(ConfirmationService);
   /** Vem do endereço: /grupos/:id. */
   readonly id = input.required<string>();
   protected readonly group = computed(() => this.groups.byId(this.id()));
@@ -88,10 +80,9 @@ export class GroupDetail {
   protected readonly fits = [{ value: 'cover', label: 'Preencher a tela' }, { value: 'contain', label: 'Caber inteira' }, { value: 'fill', label: 'Esticar' }];
   protected readonly title = itemName;
   protected readonly adding = signal(false);
-  protected readonly ask = signal<'' | 'copy' | 'rename'>('');
-  protected readonly name = signal('');
   protected readonly actions = signal<MenuItem[]>([]);
-  private theme = '';
+  /** Só existe com o grupo na tela, que é quando o menu pode ser aberto. */
+  protected readonly acts = viewChild.required(ThemeActions);
 
   protected add(): void { const g = this.group()!; if (g.kind === 'media') void this.groups.addMedia(g.id); else this.adding.set(true); }
   protected show(i: GroupItem): void {
@@ -105,27 +96,9 @@ export class GroupDetail {
     const g = this.group()!, t = i.theme;
     this.actions.set([
       ...(g.play === 'rotate' ? [{ label: i.enabled ? 'Pular na sequência' : 'Incluir na sequência', icon: i.enabled ? 'pi pi-eye-slash' : 'pi pi-eye', command: () => this.groups.edit(g, i.id, { enabled: !i.enabled }) }] : []),
-      ...(t ? [
-        { label: 'Duplicar', icon: 'pi pi-clone', command: () => this.start('copy', t) }, { label: 'Renomear', icon: 'pi pi-tag', command: () => this.start('rename', t) },
-        { label: 'Abrir a pasta', icon: 'pi pi-folder-open', command: () => void invoke('themes:openFolder', t) },
-      ] : []),
+      ...(t ? this.acts().items(t) : []),
       { label: 'Tirar do grupo', icon: 'pi pi-times', command: () => void this.groups.take(g, i) },
-      ...(t ? [{ separator: true }, { label: 'Mover para a lixeira', icon: 'pi pi-trash', disabled: t === this.state.config().config.THEME, command: () => this.trash(t) }] : []),
+      ...(t ? [{ separator: true }, this.acts().trashItem(t)] : []),
     ]);
-  }
-  private start(kind: 'copy' | 'rename', theme: string): void { this.theme = theme; this.name.set(kind === 'copy' ? `${theme} (cópia)` : theme); this.ask.set(kind); }
-  protected async confirm(): Promise<void> {
-    const name = this.name().trim(), kind = this.ask();
-    if (!name || !kind) return;
-    const made = await this.state.attempt(() => invoke(kind === 'copy' ? 'themes:duplicate' : 'themes:rename', this.theme, name));
-    if (!made) return;
-    this.ask.set('');
-    if (kind === 'copy') void this.groups.addThemes(this.id(), [made]);
-  }
-  private trash(t: string): void {
-    this.confirmer.confirm({
-      header: 'Mover para a lixeira?', icon: 'pi pi-trash', message: `A tela "${t}" sai de todos os grupos e vai para a lixeira do sistema. Dá para recuperá-la por lá.`,
-      accept: () => void this.state.attempt(() => invoke('themes:remove', t)),
-    });
   }
 }

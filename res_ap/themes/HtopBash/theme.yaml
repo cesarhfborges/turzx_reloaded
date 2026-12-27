@@ -93,7 +93,7 @@ static_text:
   DISK_USED_LBL:
     TEXT: "Used :"
     X: 14
-    Y: 370
+    Y: 369
     FONT: generale-mono/GeneraleMonoA.ttf
     FONT_SIZE: 14
     FONT_COLOR: 139, 148, 158
@@ -101,7 +101,7 @@ static_text:
   DISK_FREE_LBL:
     TEXT: "Avail:"
     X: 14
-    Y: 398
+    Y: 397
     FONT: generale-mono/GeneraleMonoA.ttf
     FONT_SIZE: 14
     FONT_COLOR: 139, 148, 158
@@ -123,12 +123,16 @@ STATS:
       TEXT:
         SHOW: True
         SHOW_UNIT: True
-        X: 226
-        Y: 97
+        X: 308
+        Y: 99
         FONT: generale-mono/GeneraleMonoA.ttf
         FONT_SIZE: 22
         FONT_COLOR: 80, 250, 123
         BACKGROUND_IMAGE: background.png
+        MIN_SIZE: 3
+        ANCHOR: rt
+        ALIGN: right
+        DECIMALS: 0
       GRAPH:
         SHOW: True
         X: 64
@@ -151,12 +155,13 @@ STATS:
         FONT_SIZE: 13
         FONT_COLOR: 241, 250, 140
         BACKGROUND_IMAGE: background.png
+        MIN_SIZE: 0
     TEMPERATURE:
       INTERVAL: 5
       TEXT:
         SHOW: True
         SHOW_UNIT: True
-        X: 140
+        X: 176
         Y: 124
         FONT: generale-mono/GeneraleMonoA.ttf
         FONT_SIZE: 13
@@ -180,12 +185,15 @@ STATS:
       TEXT:
         SHOW: True
         SHOW_UNIT: True
-        X: 226
-        Y: 187
+        X: 308
+        Y: 188
         FONT: generale-mono/GeneraleMonoA.ttf
         FONT_SIZE: 22
         FONT_COLOR: 139, 233, 253
         BACKGROUND_IMAGE: background.png
+        MIN_SIZE: 3
+        ANCHOR: rt
+        ALIGN: right
     MEMORY:
       TEXT:
         SHOW: True
@@ -196,11 +204,15 @@ STATS:
         FONT_SIZE: 13
         FONT_COLOR: 241, 250, 140
         BACKGROUND_IMAGE: background.png
+        UNIT: G
+        DECIMALS: 2
+        ALIGN: left
+        MIN_SIZE: 0
     TEMPERATURE:
       TEXT:
         SHOW: True
         SHOW_UNIT: True
-        X: 140
+        X: 176
         Y: 214
         FONT: generale-mono/GeneraleMonoA.ttf
         FONT_SIZE: 13
@@ -230,24 +242,30 @@ STATS:
         FONT_SIZE: 13
         FONT_COLOR: 241, 250, 140
         BACKGROUND_IMAGE: background.png
+        UNIT: G
+        MIN_SIZE: 0
       FREE:
         SHOW: True
         SHOW_UNIT: True
-        X: 140
+        X: 158
         Y: 304
         FONT: generale-mono/GeneraleMonoA.ttf
         FONT_SIZE: 13
         FONT_COLOR: 139, 148, 158
         BACKGROUND_IMAGE: background.png
+        UNIT: G
       PERCENT_TEXT:
         SHOW: True
         SHOW_UNIT: True
-        X: 226
-        Y: 277
+        X: 308
+        Y: 279
         FONT: generale-mono/GeneraleMonoA.ttf
         FONT_SIZE: 22
         FONT_COLOR: 241, 250, 140
         BACKGROUND_IMAGE: background.png
+        MIN_SIZE: 3
+        ANCHOR: rt
+        ALIGN: right
 
   DISK:
     INTERVAL: 10
@@ -264,12 +282,15 @@ STATS:
       PERCENT_TEXT:
         SHOW: True
         SHOW_UNIT: True
-        X: 226
-        Y: 378
+        X: 308
+        Y: 365
         FONT: generale-mono/GeneraleMonoA.ttf
-        FONT_SIZE: 24
+        FONT_SIZE: 22
         FONT_COLOR: 80, 250, 123
         BACKGROUND_IMAGE: background.png
+        MIN_SIZE: 3
+        ANCHOR: rt
+        ALIGN: right
     FREE:
       TEXT:
         SHOW: True
@@ -297,11 +318,17 @@ STATS:
     HOUR:
       TEXT:
         SHOW: True
-        X: 226
+        X: 237
         Y: 38
         FONT: generale-mono/GeneraleMonoA.ttf
         FONT_SIZE: 13
         FONT_COLOR: 241, 250, 140
         BACKGROUND_IMAGE: background.png
-        WIDTH: 85
+        WIDTH: 71
         ANCHOR: lt
+        HEIGHT: 12
+
+groups:
+  valores:
+    NAME: Valores
+    ITEMS: []

@@ -34,7 +34,11 @@ export const weatherModule: AppModule = {
         const w = d.current, t = new Date(), deg = DEG[c.WEATHER_UNITS] ?? '°?';
         const two = (n: number) => String(n).padStart(2, '0');
         const desc: string = w.weather[0].description;
+        // O mesmo valor em Celsius deixa cada item escolher a própria unidade sem consultar de novo.
+        const celsius = (v: number) => (c.WEATHER_UNITS === 'imperial' ? (v - 32) / 1.8 : c.WEATHER_UNITS === 'metric' ? v : v - 273.15);
         ctx.bus.emit('sensors:publish', {
+          'WEATHER.TEMPERATURE#celsius': celsius(w.temp), 'WEATHER.TEMPERATURE_FELT#celsius': celsius(w.feels_like),
+          'WEATHER.TEMPERATURE#suffix': deg, 'WEATHER.TEMPERATURE_FELT#suffix': deg, 'WEATHER.HUMIDITY#suffix': '%',
           'WEATHER.TEMPERATURE': `${fixed(w.temp, 1)}${deg}`, 'WEATHER.TEMPERATURE_FELT': `(${fixed(w.feels_like, 1)}${deg})`,
           'WEATHER.HUMIDITY': `${fixed(w.humidity, 0)}%`, 'WEATHER.UPDATE_TIME': `@${two(t.getHours())}:${two(t.getMinutes())}`,
           'WEATHER.WEATHER_DESCRIPTION': desc.charAt(0).toUpperCase() + desc.slice(1).toLowerCase(),

@@ -6,10 +6,11 @@ import { marketModule } from './market.ts';
 import { mediaModule } from './media.ts';
 import { sensorsModule } from './sensors.ts';
 import { systemModule } from './system.ts';
+import { themeShareModule } from './theme-share.ts';
 import { themesModule } from './themes.ts';
 import { weatherModule } from './weather.ts';
 
 /** Recursos do app. Um recurso novo entra aqui e mais nada precisa mudar. A ordem importa: sensores antes das fontes. */
 export const MODULES: AppModule[] = [
-  systemModule, themesModule, mediaModule, sensorsModule, customSensorsModule, marketModule, weatherModule, hwlibsModule, displayModule,
+  systemModule, themesModule, themeShareModule, mediaModule, sensorsModule, customSensorsModule, marketModule, weatherModule, hwlibsModule, displayModule,
 ];

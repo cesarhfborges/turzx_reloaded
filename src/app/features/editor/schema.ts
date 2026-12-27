@@ -1,5 +1,6 @@
-import { parseMarket } from '@shared/catalog';
+import { parseMarket, sensorDef } from '@shared/catalog';
 import type { ThemeElement } from '@shared/theme';
+import { maxDecimals, measureOf, unitOf } from '@shared/units';
 
 /** Campos que cada tipo de item mostra no painel da direita. Para um campo novo, basta acrescentar uma linha. */
 export interface Field {
@@ -13,7 +14,16 @@ const b = (key: string, label: string, def = false): Field => ({ key, label, kin
 const sel = (key: string, label: string, def: string, o: Record<string, string>): Field => ({ key, label, kind: 'select', def, options: Object.entries(o).map(([value, l]) => ({ value, label: l })) });
 
 const SIZE = [n('WIDTH', 'Largura', undefined, 1), n('HEIGHT', 'Altura', undefined, 1)];
-const RANGE = [n('MIN_VALUE', 'Valor mínimo', 0, undefined, undefined, 2), n('MAX_VALUE', 'Valor máximo', 100, undefined, undefined, 2)];
+/** Limites na unidade em que o dado chega: a unidade escolhida muda só o texto. */
+const range = (native: string): Field[] => { const u = native ? ` (${native})` : ''; return [n('MIN_VALUE', `Valor mínimo${u}`, 0, undefined, undefined, 2), n('MAX_VALUE', `Valor máximo${u}`, 100, undefined, undefined, 2)]; };
+/** Unidade, casas e sufixo: só o que serve para o dado deste item. */
+function valueFields(e: ThemeElement): Field[] {
+  const m = measureOf(e.sensor), now = unitOf(e.sensor, e.props), places = maxDecimals(e.sensor, e.props), f: Field[] = [];
+  if (m.units.length > 1) f.push(sel('UNIT', 'Unidade', m.def, Object.fromEntries(m.units.map((u) => [u.id, u.label]))));
+  if (places) f.push(n('DECIMALS', 'Casas decimais', undefined, 0, places));
+  if (m.suffix && now.id !== 'n') f.push(b('SHOW_UNIT', `Mostrar sufixo${now.suffix ? ` (${now.suffix.trim()})` : ''}`, true));
+  return f;
+}
 const FONT: Field[] = [{ key: 'FONT', label: 'Fonte', kind: 'font', def: 'roboto-mono/RobotoMono-Regular.ttf' }, n('FONT_SIZE', 'Tamanho da fonte', 10, 1, 999), c('FONT_COLOR', 'Cor do texto')];
 const ALIGN: Field[] = [
   sel('ALIGN', 'Alinhamento', 'left', { left: 'Esquerda', center: 'Centro', right: 'Direita' }),
@@ -32,22 +42,23 @@ const LOOK = [
 export function sectionsOf(e: ThemeElement): Section[] {
   const market = !!parseMarket(e.sensor), trend = market ? TREND : [];
   const layer: Section[] = e.extra ? [{ title: 'Camada', fields: [sel('LAYER', 'Posição', 'front', { front: 'Na frente de tudo', back: 'Atrás dos textos e dados' })] }] : [];
-  const out: Section[] = [];
+  const out: Section[] = [], RANGE = range(measureOf(e.sensor).native);
   switch (e.type) {
     case 'STATIC_TEXT': out.push({ title: 'Texto', fields: [{ key: 'TEXT', label: 'Conteúdo', kind: 'lines' }, ...FONT] }, { title: 'Alinhamento', fields: ALIGN }); break;
     case 'TEXT': {
       const f: Field[] = [...FONT];
       if (e.sensor.startsWith('DATE.')) f.push({ key: 'FORMAT', label: 'Formato', kind: 'text', def: 'medium' });
-      else f.push(b('SHOW_UNIT', 'Mostrar unidade', true), n('MIN_SIZE', 'Mínimo de caracteres', undefined, 0, 40));
-      if (market) f.push(n('DECIMALS', 'Casas decimais', undefined, 0, 8), ...trend);
-      out.push({ title: 'Texto', fields: f }, { title: 'Alinhamento', fields: ALIGN });
+      const v = valueFields(e);
+      if (!sensorDef(e.sensor).textOnly) v.push(n('MIN_SIZE', 'Mínimo de caracteres', sensorDef(e.sensor).minSize, 0, 40));
+      if (v.length) out.push({ title: 'Valor', fields: v });
+      out.push({ title: 'Texto', fields: [...f, ...trend] }, { title: 'Alinhamento', fields: ALIGN });
       break;
     }
     case 'GRAPH': out.push({ title: 'Barra', fields: [...SIZE, c('BAR_COLOR', 'Cor da barra'), b('BAR_OUTLINE', 'Contorno'), b('REVERSE_DIRECTION', 'Sentido contrário'), ...RANGE, ...trend] }); break;
     case 'RADIAL': out.push(
       { title: 'Medidor', fields: [n('RADIUS', 'Raio', undefined, 1), n('WIDTH', 'Espessura', undefined, 1), c('BAR_COLOR', 'Cor da barra'), b('DRAW_BAR_BACKGROUND', 'Mostrar trilho'), c('BAR_BACKGROUND_COLOR', 'Cor do trilho'), ...RANGE, ...trend] },
       { title: 'Arco', fields: [n('ANGLE_START', 'Ângulo inicial', 0, 0, 360), n('ANGLE_END', 'Ângulo final', 360, 0, 360), n('ANGLE_STEPS', 'Divisões', 1, 1, 360), n('ANGLE_SEP', 'Espaço entre divisões', 0, 0, 90), b('CLOCKWISE', 'Sentido horário'), sel('BAR_DECORATION', 'Pontas', '', { '': 'Retas', Ellipse: 'Arredondadas' })] },
-      { title: 'Texto no centro', fields: [b('SHOW_TEXT', 'Mostrar texto'), b('SHOW_UNIT', 'Mostrar unidade', true), ...FONT] }); break;
+      { title: 'Texto no centro', fields: [b('SHOW_TEXT', 'Mostrar texto'), ...valueFields(e), ...FONT] }); break;
     case 'LINE_GRAPH': out.push(
       { title: 'Gráfico', fields: [...SIZE, c('LINE_COLOR', 'Cor da linha'), n('LINE_WIDTH', 'Espessura', 2, 1, 40), n('HISTORY_SIZE', 'Leituras guardadas', 10, 2, 1000), b('AUTOSCALE', 'Escala automática'), ...RANGE, ...trend] },
       { title: 'Eixos', fields: [b('AXIS', 'Mostrar eixos'), c('AXIS_COLOR', 'Cor dos eixos'), { key: 'AXIS_FONT', label: 'Fonte', kind: 'font', def: 'roboto/Roboto-Black.ttf' }, n('AXIS_FONT_SIZE', 'Tamanho da fonte', 10, 1, 200)] }); break;

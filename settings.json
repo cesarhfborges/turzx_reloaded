@@ -11,20 +11,20 @@
       "kind": "panels",
       "play": "fixed",
       "seconds": 10,
-      "current": "ertsylbv",
+      "current": "gxewv6fd",
       "orientation": "portrait",
       "items": [
-        {
-          "id": "puuyy7zd",
-          "enabled": true,
-          "seconds": null,
-          "theme": "Cyberpunk"
-        },
         {
           "id": "ertsylbv",
           "enabled": true,
           "seconds": null,
           "theme": "HtopBash"
+        },
+        {
+          "id": "gxewv6fd",
+          "enabled": true,
+          "seconds": null,
+          "theme": "Investimentos"
         }
       ]
     }
@@ -38,6 +38,13 @@
       "ticker": "BTC",
       "name": "Bitcoin",
       "currency": "brl"
+    },
+    {
+      "kind": "stock",
+      "symbol": "PETR4.SA",
+      "ticker": "PETR4",
+      "name": "Petróleo Brasileiro S.A. - Petrobras (São Paulo)",
+      "currency": ""
     }
   ]
 }

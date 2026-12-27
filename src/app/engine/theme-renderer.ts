@@ -170,7 +170,7 @@ export class ThemeRenderer {
           return null;
         }
         const market = !!parseMarket(e.sensor);
-        if (e.type === 'TEXT') return r.text === null ? null : drawText(s, p, r.text, st.color);
+        if (e.type === 'TEXT') return r.text === null ? null : drawText(s, p, r.text, st.color, r.cell);
         if (e.type === 'LINE_GRAPH') return drawLine(s, p, r.history ?? st.history, { color: st.color, fit: market && p['AUTOSCALE'] !== false });
         if (r.value === null) return null;
         if (e.type === 'GRAPH') return drawBar(s, p, market ? r.value : Math.trunc(r.value), st.color);

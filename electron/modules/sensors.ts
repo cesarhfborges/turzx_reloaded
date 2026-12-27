@@ -50,7 +50,7 @@ export const COLLECTORS: Collector[] = [
         'CPU.PERCENTAGE': isLinux ? linux.cpuPercent() : genericCpu(),
         'CPU.FREQUENCY': (isLinux ? linux.cpuFrequencyMhz() : cpus()[0]?.speed ?? NaN) / 1000,
         'CPU.LOAD.ONE': load[0], 'CPU.LOAD.FIVE': load[1], 'CPU.LOAD.FIFTEEN': load[2],
-        'CPU.TEMPERATURE': isLinux ? linux.cpuTemperature() : NaN, 'CPU.FAN_SPEED': fan?.percent ?? NaN,
+        'CPU.TEMPERATURE': isLinux ? linux.cpuTemperature() : NaN, 'CPU.FAN_SPEED': fan?.percent ?? NaN, 'CPU.FAN_SPEED#rpm': fan?.rpm ?? NaN,
       };
     },
   },

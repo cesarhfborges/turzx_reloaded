@@ -11,6 +11,8 @@ export interface Feature { path: string; label: string; icon?: string; menu?: bo
 export const FEATURES: Feature[] = [
   { path: 'painel', label: 'Painel', icon: 'pi-play-circle', menu: true, load: () => import('./dashboard/dashboard').then((m) => m.Dashboard) },
   { path: 'grupos', label: 'Grupos', icon: 'pi-th-large', menu: true, load: () => import('./groups/group-list').then((m) => m.GroupList) },
+  { path: 'temas', label: 'Temas', icon: 'pi-palette', menu: true, load: () => import('./themes/theme-library').then((m) => m.ThemeLibrary) },
+  { path: 'temas/:theme', label: 'Editor', load: () => import('./editor/editor').then((m) => m.Editor) },
   { path: 'grupos/:id', label: 'Telas do grupo', load: () => import('./groups/group-detail').then((m) => m.GroupDetail) },
   { path: 'grupos/:id/tela/:theme', label: 'Editor', load: () => import('./editor/editor').then((m) => m.Editor) },
   { path: 'configuracoes', label: 'Configurações', load: () => import('./settings/settings-page').then((m) => m.SettingsPage) },
