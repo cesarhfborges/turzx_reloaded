@@ -44,10 +44,12 @@ export class VitalsHistory {
   `,
   styles: `
     :host { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr) }
-    .cell { position: relative; overflow: hidden; display: grid; grid-template: auto auto / auto minmax(0, 1fr); align-content: start; column-gap: 10px; align-items: baseline; padding: 12px 18px; height: 104px } .cell + .cell { border-left: 1px solid light-dark(#0000001a, #ffffff14) }
-    .name { grid-column: 1 / -1; color: var(--muted); font-size: 13px } strong { font-size: 26px; line-height: 1.2; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap } .more { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums }
-    svg { position: absolute; inset: 42% 0 0; width: 100%; height: 58% } .area { fill: var(--tint); opacity: .2 } .line { fill: none; stroke: var(--tint); stroke-width: 1.75; vector-effect: non-scaling-stroke }
-    .fill { position: absolute; left: 18px; right: 18px; bottom: 18px; height: 6px; border-radius: 3px; background: light-dark(#0000001a, #ffffff1f); overflow: hidden } .fill span { display: block; height: 100%; border-radius: 3px; background: var(--tint) }
+    .cell { position: relative; overflow: hidden; height: 92px; padding: 11px 16px; display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; align-items: baseline; column-gap: 8px } .cell + .cell { border-left: 1px solid light-dark(#0000001a, #ffffff14) }
+    .cell > :not(svg, .fill) { position: relative; white-space: nowrap } .name { grid-column: 1 / -1; color: var(--muted); font-size: 13px } strong { font-size: 21px; line-height: 1.3; font-weight: 600; letter-spacing: -.015em; font-variant-numeric: tabular-nums } .more { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums }
+    svg { position: absolute; inset: 52% 0 0; width: 100%; height: 48% } .area { fill: var(--tint); opacity: .2 } .line { fill: none; stroke: var(--tint); stroke-width: 1.5; vector-effect: non-scaling-stroke; opacity: .8 }
+    .fill { position: absolute; inset: auto 16px 14px; height: 5px; border-radius: 3px; background: light-dark(#0000001a, #ffffff1f); overflow: hidden } .fill span { display: block; height: 100%; background: var(--tint) }
+    @media (max-width: 1700px) { .cell:nth-child(4) .more { display: none } }
+    @media (max-width: 1350px) { .more { display: none } .cell { padding-inline: 11px } strong { font-size: 18px } }
   `,
 })
 export class Vitals {

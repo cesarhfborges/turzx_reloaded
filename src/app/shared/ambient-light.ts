@@ -29,7 +29,7 @@ export class AmbientLight {
         for (let i = 0; i < d.length; i += 4) {
           const top = Math.max(d[i], d[i + 1], d[i + 2]);
           if (top) for (let c = 0; c < 3; c++) d[i + c] = (d[i + c] * 255) / top;
-          d[i + 3] = Math.min(255, Math.max(0, top - 36) * 2);
+          d[i + 3] = Math.min(255, Math.max(0, top - 24) * 2.6);
         }
         ctx.putImageData(img, 0, 0);
       };
