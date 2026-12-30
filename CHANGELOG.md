@@ -1,5 +1,16 @@
 # Versões
 
+## 0.2.0 (2026-12-30)
+
+### Novidades
+
+- volume, progresso da música e disco em barra na aba Sensores (824435e)
+- aba Sensores e cotações de 10 em 10 minutos (a3fc07d)
+- preview e controles do Painel em cards próprios (527ece0)
+- tema Ion Telemetry vertical, exclusão direta e lista de ponta a ponta (e3c3ec9)
+- Painel com preview e controles à esquerda e telas à direita (be585c5)
+- Painel redesenhado, configurações com abas à esquerda e página Sobre (9d9c1bb)
+
 ## 0.1.1 (2026-12-30)
 
 ### Correções
