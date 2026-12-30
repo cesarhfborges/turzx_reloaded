@@ -16,15 +16,14 @@ import { AmbientLight } from '../../shared/ambient-light';
 import { GroupCover, ItemThumb } from '../../shared/item-thumb';
 import { LiveCanvas } from '../../shared/live-canvas';
 import { shelfLayout } from './shelf';
-import { Vitals } from './vitals';
 
 const ROUND = ['2.1"', '2.8"'], BEZEL = 6;
 
-/** Uso do dia a dia, à esquerda o display ao vivo, iluminando a página, com os controles embaixo; à direita os grupos, as telas e como está o computador. */
+/** Uso do dia a dia, à esquerda o display ao vivo, iluminando a página, com os controles embaixo; à direita os grupos e as telas. */
 @Component({
   selector: 'app-dashboard',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AmbientLight, CdkDrag, CdkDropList, FormsModule, GroupCover, InputNumber, ItemThumb, LiveCanvas, RouterLink, Slider, Vitals],
+  imports: [AmbientLight, CdkDrag, CdkDropList, FormsModule, GroupCover, InputNumber, ItemThumb, LiveCanvas, RouterLink, Slider],
   host: { '[class.lit]': 'on()', '[style.--led]': "'rgb(' + led() + ')'" },
   template: `
     <app-ambient-light class="light" [renderer]="player.renderer" />
@@ -78,7 +77,6 @@ const ROUND = ['2.1"', '2.8"'], BEZEL = 6;
           }
         </div>
       </section>
-      <app-vitals class="card vitals" />
     </div>
   `,
   styles: `
@@ -115,7 +113,6 @@ const ROUND = ['2.1"', '2.8"'], BEZEL = 6;
     .round-button { flex: none; width: 42px; height: 42px; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: inherit; text-decoration: none; cursor: pointer } .round-button:hover:not(:disabled) { background: var(--edge) } .round-button:disabled { opacity: .3; cursor: default } .top > .round-button { color: var(--muted) }
     .power { display: flex; align-items: center; justify-content: center; gap: 9px; min-width: 176px; height: 46px; padding: 0 22px; border: 0; border-radius: 23px; background: var(--accent); color: light-dark(#fff, #000); font-weight: 600; cursor: pointer; white-space: nowrap } .power:hover { filter: brightness(1.1) } .power.stop { background: light-dark(#0000001c, #ffffff26); color: inherit }
     .bright { display: flex; align-items: center; gap: 14px; width: min(100%, 292px); font-variant-numeric: tabular-nums } .bright p-slider { flex: 1 } .bright > span { width: 40px; text-align: right }
-    .vitals { flex: none; overflow: hidden }
     /* Sempre uma linha só: com pouco espaço os botões ficam só com o ícone e os grupos correm de lado. */
     .list { container-type: inline-size } @container (max-width: 780px) { .word { display: none } .chip { padding: 0 11px } .top { gap: 6px } }
     @container (max-width: 620px) { .group { min-width: 84px; padding-left: 14px } .group app-group-cover { display: none } }
