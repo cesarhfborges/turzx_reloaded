@@ -8,7 +8,7 @@ import { AUTO, measureOf } from '@shared/units';
 import { AppState } from '../../core/app-state';
 import { invoke, listen } from '../../core/desktop';
 import { readSensor } from '../../engine/format';
-import { drawable, KEEP, scaleOf, tidy, trailPath } from './trail';
+import { barOf, drawable, KEEP, scaleOf, tidy, trailPath } from './trail';
 
 const BYTES = /^(MEMORY\.(USED|FREE|TOTAL)|GPU\.MEMORY_(USED|TOTAL)|DISK\.(USED|FREE|TOTAL)|NET\.)/;
 /** Por que um dado pode estar sem leitura, e onde resolver. */
@@ -57,6 +57,11 @@ export class SensorTrail {
       @if (d.text) {
         <p class="big" [class.long]="d.text.length > 16">{{ d.text }}</p>
         @if (d.units.length) { <p class="units">@for (u of d.units; track u) { <span>{{ u }}</span> }</p> }
+        @if (d.bar; as b) {
+          <div class="meter" role="meter" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="b.now" [attr.aria-label]="d.label"><span [style.width.%]="b.fill"></span></div>
+          <p class="ends"><span>{{ b.left }}</span><span>{{ b.right }}</span></p>
+          @if (b.note) { <p class="muted">{{ b.note }}</p> }
+        }
         @if (d.chart; as c) {
           <figure [attr.aria-label]="'Gráfico de ' + d.label">
             <div class="axis" aria-hidden="true"><span>{{ c.top }}</span><span>{{ c.mid }}</span><span>{{ c.bottom }}</span></div>
@@ -73,6 +78,7 @@ export class SensorTrail {
         <div class="others">
           @for (o of d.others; track o.id) {
             <button type="button" class="tile" (click)="trail.picked.set(o.id)"><span class="muted ellipsis">{{ o.label }}</span><strong class="ellipsis">{{ o.text }}</strong>
+              @if (o.fill !== null) { <span class="mini"><span [style.width.%]="o.fill"></span></span> }
               @if (o.path; as p) { <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="area" [attr.d]="p.line + ' L100 100 L' + p.from + ' 100 Z'" /><path class="line" [attr.d]="p.line" /></svg> }</button>
           }
         </div>
@@ -91,6 +97,8 @@ export class SensorTrail {
     .units { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 4px; color: var(--muted); font-variant-numeric: tabular-nums }
     .detail > figure { flex: 1 0 200px; max-height: 380px; margin: 22px 0 0; display: grid; grid-template: minmax(0, 1fr) auto / auto minmax(0, 1fr); gap: 6px 12px } .axis { display: flex; flex-direction: column; justify-content: space-between; margin: -8px 0; text-align: right } .axis, figcaption { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap } figcaption { grid-column: 2; display: flex; justify-content: space-between }
     .plot { position: relative } .plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible } path { vector-effect: non-scaling-stroke } .grid { stroke: var(--edge); fill: none } .area { fill: var(--accent); opacity: .14 } .line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round }
+    .meter { height: 26px; margin-top: 26px; border-radius: 13px; background: var(--edge); overflow: hidden } .meter span, .mini span { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width .3s } .ends { display: flex; justify-content: space-between; margin: 8px 4px 10px; color: var(--muted); font-variant-numeric: tabular-nums } .mini { position: absolute; inset: auto 14px 13px; height: 5px; border-radius: 3px; background: var(--edge); overflow: hidden }
+    @media (prefers-reduced-motion: reduce) { .meter span, .mini span { transition: none } }
     dl { display: flex; gap: 36px; margin: 16px 0 0 } dt { color: var(--muted); font-size: 13px } dd { margin: 0; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums }
     .missing { display: grid; gap: 6px; margin: 26px 0 8px; font-size: 16px } .missing a { color: var(--accent) }
     .others { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 10px } .tile { position: relative; overflow: hidden; display: grid; align-content: start; gap: 2px; height: 86px; padding: 10px 14px; border: 1px solid var(--edge); border-radius: 12px; background: none; color: inherit; text-align: left; cursor: pointer } .tile:hover { border-color: var(--accent) } .tile strong { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums } .tile .muted { font-size: 13px } .tile svg { position: absolute; inset: auto 0 0; width: 100%; height: 22px } .tile .line { stroke-width: 1.5 }
@@ -129,11 +137,22 @@ export class SensorsPage {
     const alone = (v: number) => this.text(id, { ...this.trail.snap(), [`${id}#text`]: null, [id]: v });
     const units = measureOf(id).units.filter((u) => u.id && u.id !== AUTO).map((u) => this.text(id, undefined, u.id)).filter((t, i, l) => t && t !== text && l.indexOf(t) === i && !/^0([.,]0+)? /.test(t));
     return {
-      label: d.label, category: CATEGORIES[d.category].label, text, units, chart: this.chart(id, alone),
+      label: d.label, category: CATEGORIES[d.category].label, text, units, chart: this.chart(id, alone), bar: this.bar(id),
       hint: id === 'GPU.FPS' ? 'O sistema não informa os quadros por segundo.' : HINTS[d.category] ?? 'Este computador não informa este dado.', settings: ['weather', 'ping', 'music', 'net'].includes(d.category),
-      others: all.map(sensorDef).filter((o) => o.category === d.category && o.id !== id).map((o) => ({ id: o.id, label: o.label, text: this.text(o.id), path: this.path(o.id) })).filter((o) => o.text),
+      others: all.map(sensorDef).filter((o) => o.category === d.category && o.id !== id).map((o) => ({ id: o.id, label: o.label, text: this.text(o.id), path: this.path(o.id), fill: this.fill(o.id) })).filter((o) => o.text),
     };
   });
+  private fill(id: string): number | null { const v = this.trail.snap()[barOf(id) ?? '']; return typeof v === 'number' ? Math.min(100, Math.max(0, v)) : null; }
+  /** O que vai nas pontas da barra: a escala do volume, os tempos da música ou o usado e o livre do disco. */
+  private bar(id: string) {
+    const fill = this.fill(id);
+    if (fill === null) return null;
+    const base = { fill, now: Math.round(fill), left: '0%', right: '100%', note: '' };
+    if (id.startsWith('DISK.')) return { ...base, left: `${this.text('DISK.USED')} usados de ${this.text('DISK.TOTAL')}`, right: `${this.text('DISK.FREE')} livres` };
+    if (id === 'MUSIC.VOLUME') return base;
+    const [at, end] = this.text('MUSIC.TIME').split(' / ');
+    return { ...base, left: at ?? '', right: end ?? '', note: [this.text('MUSIC.TITLE'), this.text('MUSIC.ARTIST')].filter(Boolean).join(' · ') || 'Nada tocando agora.' };
+  }
   /** Leituras do gráfico: as da aba, uma por segundo, ou o histórico do dia que veio com a cotação e só muda com ela. */
   private series(id: string): { v: number[]; short?: number; since?: string } {
     if (drawable(sensorDef(id))) return { v: this.trail.trails()[id] ?? [] };
