@@ -1,5 +1,6 @@
 # Versão automática. A cada envio para a master:
 #   versão (pelas mensagens de commit) -> dependências -> conferência -> Linux e Windows, separados -> página de versões.
+# Cada etapa escreve um resumo na página da execução assim que termina (scripts/summary.mjs).
 # Sem feat, fix ou perf desde a última versão, para na conferência. Rodado à mão, gera os arquivos e não publica.
 name: Versão
 
@@ -25,6 +26,7 @@ jobs:
       sha: ${{ steps.codigo.outputs.sha }}
       versao: ${{ steps.conta.outputs.versao }}
       lancar: ${{ steps.conta.outputs.lancar }}
+      inicio: ${{ steps.codigo.outputs.inicio }}
       gerar: ${{ steps.conta.outputs.lancar == 'true' || github.event_name == 'workflow_dispatch' }}
     steps:
       # A ponta da master, e não o commit que disparou: se esperou na fila, a versão anterior já conta.
@@ -39,10 +41,15 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
       - id: codigo
-        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "inicio=$(date +%s)" >> "$GITHUB_OUTPUT"
       - id: conta
-        shell: bash # com este nome, uma falha antes do "|" derruba a etapa
-        run: node scripts/next-version.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+        run: node scripts/next-version.mjs
+      - name: Resumo
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: node scripts/summary.mjs versao
 
   dependencias:
     name: Dependências (${{ matrix.os }})
@@ -68,7 +75,14 @@ jobs:
           path: node_modules
           key: modulos-${{ runner.os }}-${{ hashFiles('.nvmrc', 'package-lock.json') }}
       - if: steps.modulos.outputs.cache-hit != 'true'
-        run: npm ci
+        run: node scripts/summary.mjs passo instalar npm ci
+      - name: Resumo
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        shell: bash
+        env:
+          CACHE_HIT: ${{ steps.modulos.outputs.cache-hit }}
+        run: NPM_VERSION="$(npm --version)" node scripts/summary.mjs dependencias
 
   conferir:
     name: Conferir e compilar
@@ -88,8 +102,19 @@ jobs:
           path: node_modules
           key: modulos-${{ runner.os }}-${{ hashFiles('.nvmrc', 'package-lock.json') }}
           fail-on-cache-miss: true
-      - run: npm run build
-      - run: npm test
+      # Os três passos de `npm run build`, separados para o resumo mostrar o tempo de cada um.
+      - name: Conferir os tipos
+        run: node scripts/summary.mjs passo tipos npm run typecheck
+      - name: Compilar o processo principal
+        run: node scripts/summary.mjs passo principal npm run build:main
+      - name: Compilar a interface
+        run: node scripts/summary.mjs passo interface npm run build:ui
+      - name: Testes
+        run: node scripts/summary.mjs passo testes npm test
+      - name: Resumo
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: node scripts/summary.mjs conferir
       - uses: actions/upload-artifact@v7
         with:
           name: compilado
@@ -121,9 +146,16 @@ jobs:
           name: compilado
           path: dist
       # Só depois do cache, porque a versão também fica no package-lock.json.
-      - run: npm version ${{ needs.versao.outputs.versao }} --no-git-tag-version --allow-same-version
-      - run: npx electron-builder --linux --x64 --publish never
-      - run: node scripts/check-release.mjs linux
+      - name: Gravar a versão
+        run: node scripts/summary.mjs passo numero npm version ${{ needs.versao.outputs.versao }} --no-git-tag-version --allow-same-version
+      - name: Gerar os pacotes
+        run: node scripts/summary.mjs passo pacotes npx electron-builder --linux --x64 --publish never
+      - name: Conferir os pacotes
+        run: node scripts/summary.mjs passo pacotes-conferidos node scripts/check-release.mjs linux
+      - name: Resumo
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: node scripts/summary.mjs linux
       - uses: actions/upload-artifact@v7
         with:
           name: pacote-linux
@@ -161,9 +193,16 @@ jobs:
           name: compilado
           path: dist
       # Só depois do cache, porque a versão também fica no package-lock.json.
-      - run: npm version ${{ needs.versao.outputs.versao }} --no-git-tag-version --allow-same-version
-      - run: npx electron-builder --win --x64 --publish never
-      - run: node scripts/check-release.mjs windows
+      - name: Gravar a versão
+        run: node scripts/summary.mjs passo numero npm version ${{ needs.versao.outputs.versao }} --no-git-tag-version --allow-same-version
+      - name: Gerar os pacotes
+        run: node scripts/summary.mjs passo pacotes npx electron-builder --win --x64 --publish never
+      - name: Conferir os pacotes
+        run: node scripts/summary.mjs passo pacotes-conferidos node scripts/check-release.mjs windows
+      - name: Resumo
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: node scripts/summary.mjs windows
       - uses: actions/upload-artifact@v7
         with:
           name: pacote-windows
@@ -202,7 +241,16 @@ jobs:
           pattern: pacote-*
           path: ${{ runner.temp }}/pacotes
           merge-multiple: true
-      - run: |
+      - name: Publicar
+        run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          scripts/publish-version.sh '${{ needs.versao.outputs.versao }}' "$RUNNER_TEMP/pacotes"
+          node scripts/summary.mjs passo publicar scripts/publish-version.sh '${{ needs.versao.outputs.versao }}' "$RUNNER_TEMP/pacotes"
+      - name: Resumo
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        env:
+          VERSAO: ${{ needs.versao.outputs.versao }}
+          INICIO: ${{ needs.versao.outputs.inicio }}
+          PACOTES: ${{ runner.temp }}/pacotes
+        run: node scripts/summary.mjs publicar

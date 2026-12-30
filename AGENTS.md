@@ -23,6 +23,7 @@ Todo envio para a `master` passa por `.github/workflows/release.yml`: escolhe a 
 
 - Nunca mude a versão do `package.json` à mão: o GitHub grava um commit `chore(release): X.Y.Z` na `master`, com o `CHANGELOG.md`. Depois de cada versão, rode `git pull --rebase` antes de enviar de novo.
 - A primeira versão publicada é a que já está no `package.json`.
+- Cada etapa escreve um resumo na página da execução, assim que termina (`scripts/summary.mjs`, com testes). `passo <nome> <comando>` mede um comando e mostra o fim da saída se ele falhar. Um erro no resumo nunca derruba a versão.
 - Rodar o fluxo à mão, em Actions, gera os arquivos sem publicar.
 
 ## Onde fica cada coisa

@@ -19,7 +19,7 @@ const RANK = { '': 0, patch: 1, minor: 2, major: 3 };
 export function readCommit({ hash, subject, body = '' }) {
   const m = /^([a-z]+)(?:\(([^)]*)\))?(!)?:\s*(.+)$/i.exec(subject.trim()), type = TYPES[m?.[1].toLowerCase()];
   const breaking = !!m && (!!m[3] || /^BREAKING[ -]CHANGE:/m.test(body));
-  return { hash, scope: m?.[2] ?? '', text: m?.[4] ?? subject, bump: breaking ? 'major' : (type?.bump ?? ''), title: breaking ? ORDER[0] : (type?.title ?? '') };
+  return { hash, subject, scope: m?.[2] ?? '', text: m?.[4] ?? subject, bump: breaking ? 'major' : (type?.bump ?? ''), title: breaking ? ORDER[0] : (type?.title ?? '') };
 }
 export const bumpOf = (list) => list.reduce((a, c) => (RANK[c.bump] > RANK[a] ? c.bump : a), '');
 export function raise(version, bump) {
@@ -43,11 +43,16 @@ export function notesOf(commits, first) {
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 function lastTag() { try { return git('describe', '--tags', '--abbrev=0', '--match', 'v[0-9]*.[0-9]*.[0-9]*'); } catch { return ''; } }
 
-function main() {
+/** O que há desde a última versão, e a decisão que sai disso. */
+export function pending() {
   const tag = lastTag(), pkg = JSON.parse(readFileSync('package.json', 'utf8'));
   const commits = git('log', '--no-merges', '--format=%H%x1f%s%x1f%b%x1e', ...(tag ? [`${tag}..HEAD`] : [])).split('\x1e').map((t) => t.trim()).filter(Boolean)
     .map((t) => { const [hash, subject, body] = t.split('\x1f'); return readCommit({ hash, subject, body }); });
-  const { release, version } = decide(tag, pkg.version, commits);
+  const [hash, subject, date] = git('log', '-1', '--date=format:%d/%m/%Y %H:%M', '--format=%H%x1f%s%x1f%ad').split('\x1f');
+  return { tag, commits, bump: bumpOf(commits), head: { hash, subject, date }, ...decide(tag, pkg.version, commits) };
+}
+function main() {
+  const { tag, commits, release, version } = pending();
   const i = process.argv.indexOf('--write');
   if (i < 0) {
     console.log(release ? `Próxima versão: ${version} (última: ${tag || 'nenhuma'})` : `Sem versão nova: nenhum feat, fix ou perf desde ${tag}`);
