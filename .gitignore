@@ -8,3 +8,4 @@ release/
 # Preferências locais do editor de código
 .idea/
 *.log
+/media/

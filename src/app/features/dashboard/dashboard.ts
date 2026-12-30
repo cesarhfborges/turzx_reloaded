@@ -28,9 +28,9 @@ const ROUND = ['2.1"', '2.8"'], BEZEL = 6;
   host: { '[class.lit]': 'on()', '[style.--led]': "'rgb(' + led() + ')'" },
   template: `
     <app-ambient-light class="light" [renderer]="player.renderer" />
-    <section class="now" #left aria-label="Tela atual">
-      <div class="stage" [style.height.px]="stage()"><div class="device" [class.disc]="disc(drawn())" [style.width.px]="size().w" [style.height.px]="size().h"><span class="glass" [class.swap]="player.shown() !== (current() ?? '')" [style.filter]="dim()"><app-live-canvas [renderer]="player.renderer" /></span></div></div>
-      <div class="info">
+    <section class="now" aria-label="Tela atual">
+      <div class="card stage" #stage><div class="device" [class.disc]="disc(drawn())" [style.width.px]="size().w" [style.height.px]="size().h"><span class="glass" [class.swap]="player.shown() !== (current() ?? '')" [style.filter]="dim()"><app-live-canvas [renderer]="player.renderer" /></span></div></div>
+      <div class="card info">
         <div class="name"><h1 class="ellipsis" [title]="player.title()">{{ player.title() || 'Grupo vazio' }}</h1>
           @if (theme(); as t) { <a class="tool" [routerLink]="['/grupos', group().id, 'tela', t.name]" title="Editar esta tela" aria-label="Editar esta tela"><i class="pi pi-pencil" aria-hidden="true"></i></a> }</div>
         @if (player.error(); as e) { <p class="bad">Esta tela tem um erro: {{ e }}</p> }
@@ -51,7 +51,7 @@ const ROUND = ['2.1"', '2.8"'], BEZEL = 6;
     </section>
 
     <div class="side">
-      <section class="list" [attr.aria-label]="'Telas de ' + group().name">
+      <section class="card list" [attr.aria-label]="'Telas de ' + group().name">
         <div class="top">
           <div class="groups" role="radiogroup" aria-label="Grupo no ar" cdkDropList cdkDropListOrientation="horizontal" (cdkDropListDropped)="groups.reorderGroups($event.previousIndex, $event.currentIndex)">
             @for (g of groups.all(); track g.id) {
@@ -78,7 +78,7 @@ const ROUND = ['2.1"', '2.8"'], BEZEL = 6;
           }
         </div>
       </section>
-      <app-vitals class="vitals" />
+      <app-vitals class="card vitals" />
     </div>
   `,
   styles: `
@@ -94,11 +94,12 @@ const ROUND = ['2.1"', '2.8"'], BEZEL = 6;
     .secs ::ng-deep input { width: 122px; height: 36px; text-align: center; border-radius: 12px; border-color: var(--edge); background: var(--glass) }
 
     /* Nada anda: o preview, os controles e a lista ficam sempre no mesmo lugar. */
-    .now { min-width: 0; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 18px 12px 18px 18px }
-    .stage { flex: none; display: grid; place-items: center }
-    .info { flex: none; width: 100%; height: 172px; display: flex; flex-direction: column; align-items: center; text-align: center } .info p { max-width: 100%; min-height: 20px }
+    .now { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 16px 6px 16px 18px }
+    .card { border: 1px solid var(--edge); border-radius: 18px; background: var(--glass) }
+    .stage { flex: 1; min-height: 0; padding: 14px; display: grid; place-items: center; overflow: hidden }
+    .info { flex: none; height: 196px; padding: 14px 18px; display: flex; flex-direction: column; align-items: center; text-align: center } .info p { max-width: 100%; min-height: 20px }
     .side { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 16px 18px 16px 6px }
-    .list { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--edge); border-radius: 18px; background: var(--glass) }
+    .list { flex: 1; min-height: 0; display: flex; flex-direction: column }
     .device { padding: ${BEZEL}px; border-radius: 16px; background: #0d0d0e; box-shadow: 0 0 0 1px light-dark(#0003, #ffffff24), 0 18px 40px -18px #000a } .glass { display: block; width: 100%; height: 100%; border-radius: 10px; overflow: hidden; background: #000; transition: filter .4s } .glass app-live-canvas { display: block; height: 100%; transition: opacity .18s } .swap app-live-canvas { opacity: .15 } .device.disc, .disc .glass { border-radius: 50% } .glass ::ng-deep canvas { width: 100%; height: 100%; max-width: none; max-height: none }
     .empty { position: absolute; inset: 10px; display: grid; place-items: center; align-content: center; gap: 12px; border: 1.5px dashed var(--line); border-radius: 16px; color: var(--muted); text-decoration: none } .empty:hover { color: var(--accent); border-color: var(--accent) } .empty i { font-size: 22px }
 
@@ -114,7 +115,7 @@ const ROUND = ['2.1"', '2.8"'], BEZEL = 6;
     .round-button { flex: none; width: 42px; height: 42px; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: inherit; text-decoration: none; cursor: pointer } .round-button:hover:not(:disabled) { background: var(--edge) } .round-button:disabled { opacity: .3; cursor: default } .top > .round-button { color: var(--muted) }
     .power { display: flex; align-items: center; justify-content: center; gap: 9px; min-width: 176px; height: 46px; padding: 0 22px; border: 0; border-radius: 23px; background: var(--accent); color: light-dark(#fff, #000); font-weight: 600; cursor: pointer; white-space: nowrap } .power:hover { filter: brightness(1.1) } .power.stop { background: light-dark(#0000001c, #ffffff26); color: inherit }
     .bright { display: flex; align-items: center; gap: 14px; width: min(100%, 292px); font-variant-numeric: tabular-nums } .bright p-slider { flex: 1 } .bright > span { width: 40px; text-align: right }
-    .vitals { flex: none; border: 1px solid var(--edge); border-radius: 18px; background: var(--glass); overflow: hidden }
+    .vitals { flex: none; overflow: hidden }
     /* Sempre uma linha só: com pouco espaço os botões ficam só com o ícone e os grupos correm de lado. */
     .list { container-type: inline-size } @container (max-width: 780px) { .word { display: none } .chip { padding: 0 11px } .top { gap: 6px } }
     @container (max-width: 620px) { .group { min-width: 84px; padding-left: 14px } .group app-group-cover { display: none } }
@@ -138,7 +139,8 @@ export class Dashboard {
   protected readonly on = computed(() => ['running', 'connecting'].includes(this.state.status().state));
   protected readonly progress = computed(() => { const i = this.player.current(); return i ? Math.min(1, Math.max(0, 1 - this.player.remaining() / secondsOf(this.group(), i))) : 0; });
 
-  private readonly left = viewChild.required<ElementRef<HTMLElement>>('left');
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly stage = viewChild.required<ElementRef<HTMLElement>>('stage');
   private readonly shelf = viewChild.required<ElementRef<HTMLElement>>('shelf');
   private readonly space = signal({ w: 0, h: 0 });
   private readonly room = signal({ w: 0, h: 0 });
@@ -149,10 +151,8 @@ export class Dashboard {
   protected readonly drawn = computed(() => this.items().find((i) => i.id === this.player.shown()) ?? this.player.current());
   /** O display na proporção da tela que está nele. */
   protected readonly size = computed(() => { const i = this.drawn(); return this.fit(i ? this.ratio(i) : 1); });
-  /** O lugar do display cabe a mais alta do grupo: ao trocar de tela, os controles embaixo não saem do lugar. */
-  protected readonly stage = computed(() => Math.max(this.size().h, ...this.ratios().map((r) => this.fit(r).h)));
   private fit(ratio: number): { w: number; h: number } {
-    const h = Math.max(80, Math.min(this.space().h - 172 - 16, this.space().w / ratio));
+    const h = Math.max(80, Math.min(this.space().h, this.space().w / ratio));
     return { w: Math.round((h - 2 * BEZEL) * ratio) + 2 * BEZEL, h: Math.round(h) };
   }
 
@@ -165,11 +165,11 @@ export class Dashboard {
   private saving: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
-    const watch = new ResizeObserver((l) => { for (const e of l) (e.target === this.left().nativeElement ? this.space : this.room).set({ w: e.contentRect.width, h: e.contentRect.height }); });
-    effect(() => { watch.observe(this.left().nativeElement); watch.observe(this.shelf().nativeElement); });
+    const watch = new ResizeObserver((l) => { for (const e of l) (e.target === this.stage().nativeElement ? this.space : this.room).set({ w: e.contentRect.width, h: e.contentRect.height }); });
+    effect(() => { watch.observe(this.stage().nativeElement); watch.observe(this.shelf().nativeElement); });
     // Na sequência, a tela da vez pode estar fora da vista em um grupo grande.
     afterRenderEffect(() => { const id = this.current(), n = this.items().findIndex((i) => i.id === id); this.shelf().nativeElement.querySelectorAll('.screen')[n]?.scrollIntoView({ block: 'nearest' }); });
-    afterRenderEffect(() => { const n = this.groups.all().findIndex((g) => g.id === this.group().id); this.left().nativeElement.parentElement?.querySelectorAll('.group')[n]?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
+    afterRenderEffect(() => { const n = this.groups.all().findIndex((g) => g.id === this.group().id); this.host.nativeElement.querySelectorAll('.group')[n]?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
     inject(DestroyRef).onDestroy(() => { watch.disconnect(); if (this.saving) { clearTimeout(this.saving); this.saveBright(); } });
   }
 
