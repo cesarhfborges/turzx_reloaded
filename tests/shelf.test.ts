@@ -1,23 +1,28 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { GAP, NAME, rowsAt, shelfHeight, shelfWidth } from '../src/app/features/dashboard/shelf.ts';
+import { GAP, NAME, pack, shelfLayout } from '../src/app/features/dashboard/shelf.ts';
 
 const P = 320 / 480, L = 480 / 320, many = (n: number, r = P) => Array<number>(n).fill(r);
-test('a estante mostra as telas o maior possível, sem rolar', () => {
-  for (const [w, h] of [[1080, 690], [690, 560], [480, 320]]) for (const list of [many(1), many(3), many(4), many(7), [P, L, P], many(5, L)]) {
-    const t = shelfHeight(list, w, h), rows = rowsAt(list, t, w);
-    if (t > 150) assert.ok(rows * (t + NAME) + (rows - 1) * GAP <= h, `${list.length} telas em ${w}x${h}: ${t}`);
+const left = (list: number[], w: number, h: number) => { const s = shelfLayout(list, w, h), p = pack(list, s.tall, w, s.gap); return { ...s, rows: p.rows, left: w - p.widest, high: p.rows * (s.tall + NAME) + (p.rows - 1) * GAP }; };
+
+test('as telas vão de ponta a ponta, sem sobra dos lados e sem rolar', () => {
+  for (const w of [640, 720, 900, 1120, 1150, 1400]) for (const n of [4, 5, 6, 7, 8, 10]) {
+    const s = left(many(n), w, 690);
+    assert.ok(s.left < 10, `${n} telas em ${w}: sobram ${s.left}`);
+    assert.ok(s.high <= 690, `${n} telas em ${w}: ${s.high}`);
+    assert.ok(s.gap >= GAP && s.gap <= 42);
   }
-  assert.equal(shelfHeight(many(1), 1080, 690), 420);
-  assert.equal(rowsAt(many(4), shelfHeight(many(4), 690, 560), 690), 1, 'não deixa uma sozinha embaixo por pouco ganho');
 });
-test('a largura da estante é a da linha mais comprida', () => {
-  assert.equal(shelfWidth(many(4), 300, 1300), 4 * 200 + 3 * GAP);
-  assert.equal(shelfWidth(many(4), 300, 700), 3 * 200 + 2 * GAP);
-  assert.equal(shelfWidth([L], 420, 480), 480, 'a larga demais encolhe');
+test('com telas de proporções diferentes, a linha mais comprida enche a largura', () => {
+  const s = left([P, L, P, 4, P, L, 1, 1], 1100, 690);
+  assert.ok(s.left < 10 && s.high <= 690, JSON.stringify(s));
 });
-test('telas demais ficam na menor altura e a estante rola', () => {
-  assert.equal(shelfHeight(many(80), 690, 560), 150);
-  assert.equal(shelfHeight([], 690, 560), 150);
-  assert.equal(shelfHeight(many(3), 0, 0), 150);
+test('poucas telas ficam grandes, sem passar da altura', () => {
+  assert.equal(shelfLayout(many(1), 1100, 690).tall, 420);
+  assert.ok(left(many(2), 1100, 690).high <= 690);
+  assert.ok(left(many(3), 500, 300).high <= 300);
+});
+test('telas demais rolam, mas a largura continua cheia', () => {
+  for (const w of [480, 690, 1120]) { const s = left(many(80), w, 560); assert.ok(s.left < 10 && s.high > 560 && s.tall < 300, JSON.stringify(s)); }
+  assert.deepEqual([shelfLayout([], 690, 560).tall, shelfLayout(many(3), 0, 0).tall], [150, 150]);
 });

@@ -35,7 +35,7 @@ export class ThemeActions {
       { label: 'Abrir a pasta', icon: 'pi pi-folder-open', command: () => void invoke('themes:openFolder', theme) },
     ];
   }
-  trashItem(theme: string): MenuItem { return { label: 'Mover para a lixeira', icon: 'pi pi-trash', disabled: theme === this.state.config().config.THEME, command: () => this.trash(theme) }; }
+  removeItem(theme: string): MenuItem { return { label: 'Excluir', icon: 'pi pi-trash', disabled: theme === this.state.config().config.THEME, command: () => this.remove(theme) }; }
   async export(theme: string): Promise<void> {
     const r = await this.state.attempt(() => invoke('themes:export', theme));
     if (r) this.state.notify(`Exportado: ${r.file}${r.extras ? '. O programa original abre este tema, mas ignora os itens e unidades que só existem aqui.' : ''}`, r.extras ? 'info' : 'success');
@@ -49,9 +49,10 @@ export class ThemeActions {
     this.ask.set('');
     if (kind === 'copy') this.copied.emit(made);
   }
-  private trash(t: string): void {
+  private remove(t: string): void {
     this.confirmer.confirm({
-      header: 'Mover para a lixeira?', icon: 'pi pi-trash', message: `A tela "${t}" sai de todos os grupos e vai para a lixeira do sistema. Dá para recuperá-la por lá.`,
+      header: 'Excluir esta tela?', icon: 'pi pi-trash', message: `A tela "${t}" sai de todos os grupos e é apagada do computador. Não dá para desfazer.`,
+      acceptLabel: 'Excluir', defaultFocus: 'reject',
       accept: () => void this.state.attempt(() => invoke('themes:remove', t)),
     });
   }

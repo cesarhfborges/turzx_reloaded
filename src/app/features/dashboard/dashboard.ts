@@ -1,5 +1,5 @@
 import { CdkDrag, CdkDropList } from '@angular/cdk/drag-drop';
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, linkedSignal, signal, viewChild } from '@angular/core';
+import { afterRenderEffect, ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, linkedSignal, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { InputNumber } from 'primeng/inputnumber';
@@ -15,7 +15,7 @@ import { Player } from '../../core/player';
 import { AmbientLight } from '../../shared/ambient-light';
 import { GroupCover, ItemThumb } from '../../shared/item-thumb';
 import { LiveCanvas } from '../../shared/live-canvas';
-import { shelfHeight, shelfWidth } from './shelf';
+import { shelfLayout } from './shelf';
 import { Vitals } from './vitals';
 
 const ROUND = ['2.1"', '2.8"'], BEZEL = 6;
@@ -52,22 +52,23 @@ const ROUND = ['2.1"', '2.8"'], BEZEL = 6;
 
     <div class="side">
       <section class="list" [attr.aria-label]="'Telas de ' + group().name">
-        <div class="top" [class.many]="groups.all().length > 1">
+        <div class="top">
           <div class="groups" role="radiogroup" aria-label="Grupo no ar" cdkDropList cdkDropListOrientation="horizontal" (cdkDropListDropped)="groups.reorderGroups($event.previousIndex, $event.currentIndex)">
             @for (g of groups.all(); track g.id) {
               <button type="button" role="radio" cdkDrag [title]="g.name + ': ' + groups.summary(g) + '. Clique para pôr no ar, arraste para ordenar'" class="group" [class.on]="g.id === group().id" [attr.aria-checked]="g.id === group().id" (click)="groups.activate(g.id)"><app-group-cover [group]="g" /><span class="ellipsis">{{ g.name }}</span></button>
             }
-            <a class="round-button" routerLink="/grupos" title="Gerenciar grupos" aria-label="Gerenciar grupos"><i class="pi pi-cog" aria-hidden="true"></i></a>
           </div>
-          <button type="button" class="chip" [class.on]="group().play === 'rotate'" [attr.aria-pressed]="group().play === 'rotate'" [title]="group().play === 'rotate' ? 'As telas trocam sozinhas. Clique para ficar em uma só' : 'Fica em uma tela só. Clique para trocar sozinho'" (click)="groups.update(group().id, { play: group().play === 'rotate' ? 'fixed' : 'rotate' })"><i class="pi pi-sync" aria-hidden="true"></i>Trocar sozinho</button>
+          <a class="round-button" routerLink="/grupos" title="Gerenciar grupos" aria-label="Gerenciar grupos"><i class="pi pi-cog" aria-hidden="true"></i></a>
+          <span class="grow"></span>
+          <button type="button" class="chip" [class.on]="group().play === 'rotate'" [attr.aria-pressed]="group().play === 'rotate'" aria-label="Trocar sozinho" [title]="group().play === 'rotate' ? 'As telas trocam sozinhas. Clique para ficar em uma só' : 'Fica em uma tela só. Clique para trocar sozinho'" (click)="groups.update(group().id, { play: group().play === 'rotate' ? 'fixed' : 'rotate' })"><i class="pi pi-sync" aria-hidden="true"></i><span class="word">Trocar sozinho</span></button>
           @if (group().play === 'rotate') {
             <p-inputnumber class="secs" ariaLabel="Segundos em cada tela" [min]="1" [max]="86400" [useGrouping]="false" prefix="a cada " suffix=" s" [ngModel]="group().seconds" (ngModelChange)="$event && groups.update(group().id, { seconds: $event })" />
           }
-          <a class="chip" [routerLink]="['/grupos', group().id]"><i class="pi pi-plus" aria-hidden="true"></i>Telas</a>
+          <a class="chip" [routerLink]="['/grupos', group().id]" title="Adicionar e editar telas" aria-label="Adicionar e editar telas"><i class="pi pi-plus" aria-hidden="true"></i><span class="word">Telas</span></a>
         </div>
         <div class="shelf scroll" #shelf>
           @if (items().length) {
-            <div class="screens" [style.--tall]="tall()" [style.width.px]="wide()" cdkDropList cdkDropListOrientation="mixed" (cdkDropListDropped)="groups.reorder(group(), $event.previousIndex, $event.currentIndex)">
+            <div class="screens" [style.--tall]="layout().tall" [style.column-gap.px]="layout().gap" cdkDropList cdkDropListOrientation="mixed" (cdkDropListDropped)="groups.reorder(group(), $event.previousIndex, $event.currentIndex)">
               @for (i of items(); track i.id) {
                 <button type="button" cdkDrag [title]="name(i) + '. Clique para mostrar, arraste para ordenar'" class="screen" [class.on]="i.id === current()" [class.off]="skipped(i)" [attr.aria-pressed]="i.id === current()" [style.--ratio]="ratio(i)" (click)="player.jump(i)"><span class="pic"><app-item-thumb [item]="i" /></span><span class="ellipsis">{{ name(i) }}</span></button>
               }
@@ -86,9 +87,8 @@ const ROUND = ['2.1"', '2.8"'], BEZEL = 6;
     .light { position: absolute; z-index: -1; inset: -18% 34% -6% -22%; opacity: .1; transition: opacity .8s; mask: radial-gradient(closest-side, #000 25%, #0000) } :host(.lit) .light { opacity: .9 }
 
     .top { display: flex; align-items: center; gap: 8px; flex: none; padding: 12px 12px 0 }
-    .top.many { flex-wrap: wrap } .many .groups { flex: 1 0 100% }
-    .groups { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; overflow: auto hidden; scrollbar-width: none; padding: 2px }
-    .group, .chip { display: flex; align-items: center; gap: 9px; flex: none; height: 44px; border: 1px solid transparent; border-radius: 12px; background: none; color: inherit; text-decoration: none; white-space: nowrap; cursor: pointer } .group { max-width: 250px; padding: 0 14px 0 7px; font-weight: 600; color: var(--muted) } .group:hover, .chip:hover { background: var(--edge); color: var(--text) } .group.on { background: var(--glass); border-color: var(--edge); color: var(--text) }
+    .groups { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 6px; overflow: auto hidden; scrollbar-width: none; padding: 2px }
+    .group, .chip { display: flex; align-items: center; gap: 9px; flex: none; height: 44px; border: 1px solid transparent; border-radius: 12px; background: none; color: inherit; text-decoration: none; white-space: nowrap; cursor: pointer } .group { flex: 0 1 auto; min-width: 128px; max-width: 250px; padding: 0 14px 0 7px; font-weight: 600; color: var(--muted) } .group:hover, .chip:hover { background: var(--edge); color: var(--text) } .group.on { background: var(--glass); border-color: var(--edge); color: var(--text) }
     app-group-cover, app-item-thumb { pointer-events: none } app-group-cover { flex: none; height: 32px; gap: 2px } app-group-cover ::ng-deep app-item-thumb { flex: none; width: 21px } app-group-cover ::ng-deep app-item-thumb:nth-child(n + 4) { display: none }
     .chip { height: 36px; padding: 0 13px; border-color: var(--edge); background: var(--glass) } .chip.on { background: var(--accent); border-color: transparent; color: light-dark(#fff, #000); font-weight: 600 }
     .secs ::ng-deep input { width: 122px; height: 36px; text-align: center; border-radius: 12px; border-color: var(--edge); background: var(--glass) }
@@ -103,18 +103,21 @@ const ROUND = ['2.1"', '2.8"'], BEZEL = 6;
     .empty { position: absolute; inset: 10px; display: grid; place-items: center; align-content: center; gap: 12px; border: 1.5px dashed var(--line); border-radius: 16px; color: var(--muted); text-decoration: none } .empty:hover { color: var(--accent); border-color: var(--accent) } .empty i { font-size: 22px }
 
     /* Todas na mesma altura, cada uma na proporção real dela. */
-    .shelf { position: relative; flex: 1; min-height: 0; display: flex; margin: 10px 6px 8px 12px; scrollbar-gutter: stable }
-    .screens { margin: 0 auto auto; display: flex; flex-wrap: wrap; gap: 18px; padding: 4px } .screen { display: grid; grid-template-rows: auto 20px; gap: 8px; width: min(var(--tall) * var(--ratio) * 1px, 100%); padding: 0; border: 0; background: none; color: inherit; font-size: 13px; text-align: center; cursor: pointer }
+    .shelf { position: relative; flex: 1; min-height: 0; display: flex; margin: 10px 1px 8px 12px; scrollbar-gutter: stable }
+    .screens { flex: 1; min-width: 0; align-content: flex-start; display: flex; flex-wrap: wrap; gap: 18px; padding: 4px } .screen { display: grid; grid-template-rows: auto 20px; gap: 8px; width: min(var(--tall) * var(--ratio) * 1px, 100%); padding: 0; border: 0; background: none; color: inherit; font-size: 13px; text-align: center; cursor: pointer }
     .pic { display: block; aspect-ratio: var(--ratio); border-radius: 9px; overflow: hidden; background: #000; box-shadow: 0 0 0 1px var(--edge), 0 10px 22px -12px #000b } .pic app-item-thumb { width: 100%; height: 100% }
     .screen:hover .pic { box-shadow: 0 0 0 2px var(--tint) } .screen.on { font-weight: 600 } .screen.on .pic { box-shadow: 0 0 0 3px var(--accent) } .screen.off { opacity: .4 } .screen:focus-visible { outline-offset: 5px; border-radius: 6px }
 
     .progress { display: block; flex: none; width: 240px; height: 3px; margin-top: 6px; border-radius: 2px; background: var(--edge); overflow: hidden } .progress span { display: block; height: 100%; background: var(--tint); transform-origin: 0 50%; transition: transform 1s linear }
     .name { display: flex; align-items: center; justify-content: center; gap: 4px; max-width: 100% } h1 { margin: 0; min-width: 0; font-size: 26px; line-height: 1.25; font-weight: 600; letter-spacing: -.015em }
     .ctl { display: flex; align-items: center; gap: 6px; margin: auto 0 }
-    .round-button { flex: none; width: 42px; height: 42px; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: inherit; text-decoration: none; cursor: pointer } .round-button:hover:not(:disabled) { background: var(--edge) } .round-button:disabled { opacity: .3; cursor: default } .groups .round-button { color: var(--muted) }
+    .round-button { flex: none; width: 42px; height: 42px; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: inherit; text-decoration: none; cursor: pointer } .round-button:hover:not(:disabled) { background: var(--edge) } .round-button:disabled { opacity: .3; cursor: default } .top > .round-button { color: var(--muted) }
     .power { display: flex; align-items: center; justify-content: center; gap: 9px; min-width: 176px; height: 46px; padding: 0 22px; border: 0; border-radius: 23px; background: var(--accent); color: light-dark(#fff, #000); font-weight: 600; cursor: pointer; white-space: nowrap } .power:hover { filter: brightness(1.1) } .power.stop { background: light-dark(#0000001c, #ffffff26); color: inherit }
     .bright { display: flex; align-items: center; gap: 14px; width: min(100%, 292px); font-variant-numeric: tabular-nums } .bright p-slider { flex: 1 } .bright > span { width: 40px; text-align: right }
     .vitals { flex: none; border: 1px solid var(--edge); border-radius: 18px; background: var(--glass); overflow: hidden }
+    /* Sempre uma linha só: com pouco espaço os botões ficam só com o ícone e os grupos correm de lado. */
+    .list { container-type: inline-size } @container (max-width: 780px) { .word { display: none } .chip { padding: 0 11px } .top { gap: 6px } }
+    @container (max-width: 620px) { .group { min-width: 84px; padding-left: 14px } .group app-group-cover { display: none } }
     @media (prefers-reduced-motion: reduce) { .light, :host::before, .glass, .glass app-live-canvas, .progress span { transition: none } }
   `,
 })
@@ -140,10 +143,8 @@ export class Dashboard {
   private readonly space = signal({ w: 0, h: 0 });
   private readonly room = signal({ w: 0, h: 0 });
   private readonly ratios = computed(() => this.items().map((i) => this.ratio(i)));
-  /** As telas da lista crescem ou encolhem para ocupar o espaço livre da janela. */
-  protected readonly tall = computed(() => shelfHeight(this.ratios(), this.room().w - 9, this.room().h - 9));
-  /** Com a folga dos dois lados (4 px cada) e 1 px para o arredondamento não derrubar a última tela. */
-  protected readonly wide = computed(() => shelfWidth(this.ratios(), this.tall(), this.room().w - 9) + 9);
+  /** As telas da lista crescem ou encolhem para ir de ponta a ponta da janela. Saem 4 px de folga de cada lado. */
+  protected readonly layout = computed(() => shelfLayout(this.ratios(), this.room().w - 8, this.room().h - 8));
   /** A tela que o display mostra neste instante: na troca, a anterior fica até a nova estar desenhada. */
   protected readonly drawn = computed(() => this.items().find((i) => i.id === this.player.shown()) ?? this.player.current());
   /** O display na proporção da tela que está nele. */
@@ -167,7 +168,8 @@ export class Dashboard {
     const watch = new ResizeObserver((l) => { for (const e of l) (e.target === this.left().nativeElement ? this.space : this.room).set({ w: e.contentRect.width, h: e.contentRect.height }); });
     effect(() => { watch.observe(this.left().nativeElement); watch.observe(this.shelf().nativeElement); });
     // Na sequência, a tela da vez pode estar fora da vista em um grupo grande.
-    effect(() => { const id = this.current(), n = this.items().findIndex((i) => i.id === id); this.shelf().nativeElement.querySelectorAll('.screen')[n]?.scrollIntoView({ block: 'nearest' }); });
+    afterRenderEffect(() => { const id = this.current(), n = this.items().findIndex((i) => i.id === id); this.shelf().nativeElement.querySelectorAll('.screen')[n]?.scrollIntoView({ block: 'nearest' }); });
+    afterRenderEffect(() => { const n = this.groups.all().findIndex((g) => g.id === this.group().id); this.left().nativeElement.parentElement?.querySelectorAll('.group')[n]?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
     inject(DestroyRef).onDestroy(() => { watch.disconnect(); if (this.saving) { clearTimeout(this.saving); this.saveBright(); } });
   }
 

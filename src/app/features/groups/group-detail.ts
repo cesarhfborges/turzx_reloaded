@@ -97,7 +97,7 @@ export class GroupDetail {
       ...(g.play === 'rotate' ? [{ label: i.enabled ? 'Pular na sequência' : 'Incluir na sequência', icon: i.enabled ? 'pi pi-eye-slash' : 'pi pi-eye', command: () => this.groups.edit(g, i.id, { enabled: !i.enabled }) }] : []),
       ...(t ? this.acts().items(t) : []),
       { label: 'Tirar do grupo', icon: 'pi pi-times', command: () => void this.groups.take(g, i) },
-      ...(t ? [{ separator: true }, this.acts().trashItem(t)] : []),
+      ...(t ? [{ separator: true }, this.acts().removeItem(t)] : []),
     ]);
   }
 }

@@ -100,7 +100,7 @@ export class ThemeLibrary {
     this.actions.set([
       ...this.acts().items(t), { separator: true },
       ...homes.map((g) => { const has = g.items.some((i) => i.theme === t); return { label: has ? `Já está em ${g.name}` : `Pôr no grupo ${g.name}`, icon: has ? 'pi pi-check' : 'pi pi-plus', disabled: has, command: () => void this.groups.addThemes(g.id, [t]).then(() => this.state.notify(`${t} foi para ${g.name}`)) }; }),
-      { separator: true }, this.acts().trashItem(t),
+      { separator: true }, this.acts().removeItem(t),
     ]);
   }
   protected async bring(from: 'zip' | 'folder'): Promise<void> {

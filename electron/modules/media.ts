@@ -1,8 +1,10 @@
 import { copyFileSync, existsSync, mkdirSync } from 'node:fs';
 import { basename, extname, join } from 'node:path';
-import { dialog, shell } from 'electron';
+import { dialog } from 'electron';
 import { MEDIA_EXTENSIONS } from '../../shared/groups.ts';
 import type { AppContext, AppModule } from '../core/context.ts';
+import { log } from '../core/log.ts';
+import { removeInside } from '../core/remove.ts';
 import { inside } from './themes.ts';
 
 export const mediaDir = (ctx: AppContext) => join(ctx.paths.data, 'media');
@@ -23,10 +25,10 @@ export const mediaModule: AppModule = {
         return name;
       });
     });
-    // A cópia vai para a lixeira quando nenhum grupo a usa mais.
+    // A cópia é apagada quando nenhum grupo a usa mais.
     ctx.handle('media:release', async (files) => {
       const used = new Set(ctx.settings.get().groups.flatMap((g) => g.items.map((i) => i.file)));
-      for (const f of files) if (!used.has(f) && existsSync(inside(dir, f))) await shell.trashItem(inside(dir, f)).catch(() => undefined);
+      for (const f of files) if (!used.has(f) && existsSync(inside(dir, f))) await removeInside(dir, f).catch((e) => log.warn('Mídia', `Não consegui apagar a cópia de "${f}"`, String(e)));
     });
   },
 };

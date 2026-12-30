@@ -5,6 +5,7 @@ import { colorText, readTheme } from '../../shared/theme.ts';
 import type { ThemeInfo } from '../../shared/types.ts';
 import type { AppModule } from '../core/context.ts';
 import { log } from '../core/log.ts';
+import { removeInside } from '../core/remove.ts';
 import { writeAtomic } from '../core/stores.ts';
 
 /** Garante que o caminho pedido fica dentro da pasta: nomes com ".." são recusados. */
@@ -90,11 +91,11 @@ export const themesModule: AppModule = {
       if (ctx.config.get().config.THEME === from) { ctx.config.save({ config: { THEME: name } }); ctx.emit('config:changed', ctx.config.get()); }
       return name;
     });
-    // Vai para a lixeira do sistema: dá para recuperar.
+    // Apaga de vez, sem lixeira: a janela pede a confirmação antes.
     ctx.handle('themes:remove', async (name) => {
       if (!existsSync(file(name))) throw new Error('Esta tela não existe mais.');
-      await shell.trashItem(inside(dir(), name));
-      log.info('Temas', `Tela "${name}" enviada para a lixeira`);
+      await removeInside(dir(), name);
+      log.info('Temas', `Tela "${name}" excluída`);
       ctx.emit('settings:changed', ctx.settings.save({ groups: ctx.settings.get().groups.map((g) => ({ ...g, items: g.items.filter((i) => i.theme !== name) })) }));
       ctx.emit('themes:changed', name);
     });

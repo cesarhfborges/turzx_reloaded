@@ -80,7 +80,7 @@ export class GroupList {
   protected remove(g: ScreenGroup): void {
     this.confirmer.confirm({
       header: `Excluir o grupo "${g.name}"?`, icon: 'pi pi-trash',
-      message: g.kind === 'media' ? 'Seus arquivos originais não são tocados. As cópias guardadas no app vão para a lixeira.' : 'Só o grupo é excluído: as telas continuam disponíveis para outros grupos.',
+      message: g.kind === 'media' ? 'Seus arquivos originais não são tocados. As cópias guardadas no app são apagadas, sem como desfazer.' : 'Só o grupo é excluído: as telas continuam disponíveis para outros grupos.',
       accept: () => void this.groups.remove(g),
     });
   }
