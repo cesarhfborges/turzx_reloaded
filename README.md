@@ -223,4 +223,4 @@ Os arquivos saem em `release/`. Gerar o instalador do Windows a partir do Linux 
 
 ## Licença
 
-GPL-3.0 ou posterior. Os temas, as fontes e o formato vêm do [turing-smart-screen-python](https://github.com/mathoudebine/turing-smart-screen-python) e da comunidade dele; cada tema mantém o crédito do autor.
+[GPL-3.0](LICENSE) ou posterior. Os temas, as fontes e o formato vêm do [turing-smart-screen-python](https://github.com/mathoudebine/turing-smart-screen-python) e da comunidade dele; cada tema mantém o crédito do autor.

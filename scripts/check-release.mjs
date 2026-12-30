@@ -28,6 +28,7 @@ await Promise.all(list.files.map(async (f) => {
 const inside = join(DIR, `${process.argv[2] === 'linux' ? 'linux' : 'win'}-unpacked`, 'resources');
 for (const f of readdirSync(join(inside, 'app'))) if (!['assets', 'dist', 'node_modules', 'package.json'].includes(f)) problems.push(`Não deveria estar no pacote: ${f}`);
 if (existsSync(join(inside, 'settings.json')) || !readFileSync(join(inside, 'config.yaml')).equals(readFileSync('defaults/config.yaml'))) problems.push('As configurações do pacote não são as de defaults/');
+if (!existsSync(join(inside, 'LICENSE.txt'))) problems.push('Falta a licença no pacote');
 if (!readdirSync(join(inside, 'app', 'node_modules', '@serialport', 'bindings-cpp', 'prebuilds')).includes(process.argv[2] === 'linux' ? 'linux-x64' : 'win32-x64')) problems.push('Falta o módulo da porta serial');
 if (problems.length) { console.error(problems.join('\n')); process.exit(1); }
 console.log(`Pacotes de ${process.argv[2]} ${version} conferidos: ${want.files.join(', ')}`);
