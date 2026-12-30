@@ -2,7 +2,7 @@
   "name": "turzx-studio",
   "productName": "TURZX Studio",
   "desktopName": "turzx-studio.desktop",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Monitor de sistema e editor de telas para displays USB-C",
   "license": "GPL-3.0-or-later",
   "private": true,

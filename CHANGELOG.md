@@ -1,5 +1,11 @@
 # Versões
 
+## 0.2.1 (2026-12-30)
+
+### Correções
+
+- mesmo ícone do app no topo, na página Sobre e na bandeja (8769ba4)
+
 ## 0.2.0 (2026-12-30)
 
 ### Novidades
