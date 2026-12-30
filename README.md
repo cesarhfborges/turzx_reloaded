@@ -17,18 +17,18 @@ Tudo está na [página de versões](https://github.com/cesarhfborges/turzx_reloa
 
 | Sistema | Arquivo | Como se atualiza |
 |---|---|---|
-| Linux, sem instalar | `TURZX-Studio-x86_64.AppImage` | Sozinho |
-| Debian, Ubuntu, Mint | `TURZX-Studio-<versão>-amd64.deb` | Baixa sozinho e pede a senha para instalar |
-| Windows, instalador | `TURZX-Studio-<versão>-setup-x64.exe` | Sozinho |
-| Windows, portátil | `TURZX-Studio-<versão>-portable-x64.zip` | Só avisa; você baixa o novo `.zip` |
+| Linux, sem instalar | `TURZX-Studio-linux-x64.AppImage` | Sozinho |
+| Debian, Ubuntu, Mint | `TURZX-Studio-<versão>-linux-x64.deb` | Baixa sozinho e pede a senha para instalar |
+| Windows, instalador | `TURZX-Studio-<versão>-windows-x64-setup.exe` | Sozinho |
+| Windows, portátil | `TURZX-Studio-<versão>-windows-x64-portable.zip` | Só avisa; você baixa o novo `.zip` |
 
 Os arquivos `latest*.yml` e `.blockmap` são usados pela atualização automática: não precisa baixá-los. Só há versões para computadores de 64 bits (x64).
 
 ### Linux: AppImage
 
 ```bash
-chmod +x TURZX-Studio-x86_64.AppImage
-./TURZX-Studio-x86_64.AppImage
+chmod +x TURZX-Studio-linux-x64.AppImage
+./TURZX-Studio-linux-x64.AppImage
 ```
 
 Deixe o arquivo em uma pasta sua, como `~/Aplicativos`, e não na raiz do sistema: ele precisa poder se substituir ao atualizar.
@@ -36,14 +36,14 @@ Deixe o arquivo em uma pasta sua, como `~/Aplicativos`, e não na raiz do sistem
 ### Linux: .deb
 
 ```bash
-sudo apt install ./TURZX-Studio-*-amd64.deb
+sudo apt install ./TURZX-Studio-*-linux-x64.deb
 ```
 
 Depois, abra **TURZX Studio** pelo menu. Para remover: `sudo apt remove turzx-studio`.
 
 ### Windows: instalador
 
-Abra o `setup-x64.exe` e siga as telas. O programa ainda não tem assinatura digital, então o SmartScreen pode avisar na primeira vez: clique em **Mais informações** e em **Executar assim mesmo**.
+Abra o `windows-x64-setup.exe` e siga as telas. O programa ainda não tem assinatura digital, então o SmartScreen pode avisar na primeira vez: clique em **Mais informações** e em **Executar assim mesmo**.
 
 ### Windows: portátil
 

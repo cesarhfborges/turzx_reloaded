@@ -35,6 +35,9 @@ test('o pacote aponta para o mesmo repositório e leva configurações neutras',
   assert.ok(RELEASES.includes(`/${p.publish.owner}/${p.publish.repo}/`));
   // Com a versão no nome, a atualização trocaria o nome do arquivo e o início automático se perderia.
   assert.ok(!p.appImage.artifactName.includes('version'));
+  // Quem baixa reconhece o sistema pelo nome do arquivo.
+  for (const n of [p.appImage, p.deb]) assert.ok(n.artifactName.includes('-linux-'));
+  for (const n of [p.win, p.nsis]) assert.ok(n.artifactName.includes('-windows-'));
   const c = parseYaml(readFileSync('defaults/config.yaml', 'utf8')).data;
   assert.deepEqual([c.config.COM_PORT, c.config.ETH, c.config.CPU_FAN, c.config.WEATHER_CITY, c.config.WEATHER_API_KEY, c.config.WEATHER_LATITUDE], ['AUTO', '', 'AUTO', '', '', 45.75]);
 });

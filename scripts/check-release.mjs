@@ -7,8 +7,8 @@ import { parse } from 'yaml';
 
 const DIR = process.argv[3] ?? 'release', { version } = JSON.parse(readFileSync('package.json', 'utf8'));
 const WANT = {
-  linux: { list: 'latest-linux.yml', files: ['TURZX-Studio-x86_64.AppImage', `TURZX-Studio-${version}-amd64.deb`], updates: 2 },
-  windows: { list: 'latest.yml', files: [`TURZX-Studio-${version}-setup-x64.exe`, `TURZX-Studio-${version}-portable-x64.zip`], updates: 1 },
+  linux: { list: 'latest-linux.yml', files: ['TURZX-Studio-linux-x64.AppImage', `TURZX-Studio-${version}-linux-x64.deb`], updates: 2 },
+  windows: { list: 'latest.yml', files: [`TURZX-Studio-${version}-windows-x64-setup.exe`, `TURZX-Studio-${version}-windows-x64-portable.zip`], updates: 1 },
 };
 const want = WANT[process.argv[2]], problems = [];
 if (!want) { console.error('Use: node scripts/check-release.mjs linux|windows'); process.exit(2); }
