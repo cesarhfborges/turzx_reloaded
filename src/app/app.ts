@@ -11,18 +11,19 @@ import { Unsaved } from './core/unsaved';
 import { FEATURES } from './features/registry';
 import { SettingsPanel } from './features/settings/settings-panel';
 import { LogPanel } from './shared/log-panel';
+import { Logo } from './shared/logo';
 import { StatusBar } from './shared/status-bar';
 import { UnsavedDialog } from './shared/unsaved-dialog';
 
 @Component({
   selector: 'app-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ConfirmDialog, Dialog, LogPanel, RouterLink, RouterLinkActive, RouterOutlet, SettingsPanel, StatusBar, Toast, Tooltip, UnsavedDialog],
+  imports: [ConfirmDialog, Dialog, LogPanel, Logo, RouterLink, RouterLinkActive, RouterOutlet, SettingsPanel, StatusBar, Toast, Tooltip, UnsavedDialog],
   host: { '(document:keydown.f12)': '$event.preventDefault(); standalone || logs.toggle()', '[style.--dock]': "logs.open() && !standalone ? logs.height() + 'px' : '0px'" },
   template: `
     @if (!standalone) {
       <header>
-        <strong class="brand"><i class="pi pi-desktop" aria-hidden="true"></i> TURZX Studio</strong>
+        <strong class="brand"><app-logo />TURZX Studio</strong>
         <nav aria-label="Menu principal">
           @for (f of menu; track f.path) {
             <a [routerLink]="'/' + f.path" routerLinkActive="on" ariaCurrentWhenActive="page"><i class="pi" [class]="f.icon" aria-hidden="true"></i> {{ f.label }}</a>
@@ -47,7 +48,7 @@ import { UnsavedDialog } from './shared/unsaved-dialog';
   `,
   styles: `
     header { display: flex; align-items: center; gap: 14px; height: 48px; padding: 0 14px; border-bottom: 1px solid var(--line); background: var(--panel); flex: none; }
-    .brand { font-weight: 600; white-space: nowrap; } .brand i { color: var(--accent); margin-right: 4px; }
+    .brand { display: flex; align-items: center; gap: 9px; line-height: 1; font-weight: 600; white-space: nowrap; } .brand app-logo { height: 22px; }
     nav { display: flex; gap: 2px; }
     nav a { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 12px; border: 0; border-radius: 6px; background: none; color: var(--text); text-decoration: none; cursor: pointer; white-space: nowrap; }
     nav a:hover, .cog:hover { background: light-dark(#eee, #333); }

@@ -6,6 +6,7 @@ import { ToggleSwitch } from 'primeng/toggleswitch';
 import { hoursOf, type InstallKind, PROJECT, RELEASES, UPDATE_HOURS } from '@shared/updates';
 import { AppState } from '../../core/app-state';
 import { invoke } from '../../core/desktop';
+import { Logo } from '../../shared/logo';
 
 const KINDS: Record<InstallKind, string> = { appimage: 'AppImage', deb: 'pacote .deb', nsis: 'instalador do Windows', portable: 'versão portátil', none: 'modo de desenvolvimento' };
 const SYSTEMS: Record<string, string> = { linux: 'Linux', win32: 'Windows', darwin: 'macOS' };
@@ -14,9 +15,9 @@ const SYSTEMS: Record<string, string> = { linux: 'Linux', win32: 'Windows', darw
 @Component({
   selector: 'app-about-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Button, FormsModule, Select, ToggleSwitch],
+  imports: [Button, FormsModule, Logo, Select, ToggleSwitch],
   template: `
-    <div class="who"><i class="pi pi-desktop" aria-hidden="true"></i>
+    <div class="who"><app-logo />
       <div><h2>TURZX Studio</h2><p class="copy">Versão {{ state.info().version }}, {{ kind() }} no {{ system() }}</p><p class="muted">Monitor de sistema e editor de telas para displays USB-C.</p></div></div>
     <section class="news" [class.good]="u().step === 'latest'" [class.new]="found()">
       <i class="pi" [class]="icon()" aria-hidden="true"></i>
@@ -43,7 +44,7 @@ const SYSTEMS: Record<string, string> = { linux: 'Linux', win32: 'Windows', darw
     <p class="muted">Software livre, licença GPL-3.0 ou posterior. Usa temas, fontes e o formato do turing-smart-screen-python.</p>
   `,
   styles: `
-    .who { display: flex; align-items: center; gap: 18px; margin: 4px 0 20px } .who > i { font-size: 44px; color: var(--accent) } .who h2 { margin: 0; font-size: 22px; font-weight: 600 }
+    .who { display: flex; align-items: center; gap: 18px; margin: 4px 0 20px } .who > app-logo { height: 60px } .who h2 { margin: 0; font-size: 22px; font-weight: 600 }
     .news { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--control) } .news > i { font-size: 20px; color: var(--muted) } .news.good > i { color: var(--good) } .news.new { border-color: var(--accent) } .news.new > i { color: var(--accent) } b { font-weight: 600 }
     h2:not(.who h2) { margin: 22px 0 8px } .links { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-bottom: 12px }
   `,

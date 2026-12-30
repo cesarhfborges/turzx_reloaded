@@ -47,6 +47,8 @@ let tray: Tray | null = null;
 let quitting = false;
 const guard = new CloseGuard();
 const icon = join(root, 'assets', 'icon.png');
+/** A bandeja do Linux estica a imagem até a borda: esta já traz a margem que os ícones vizinhos têm. */
+const trayIcon = () => (process.platform === 'linux' ? nativeImage.createFromPath(join(root, 'assets', 'tray.png')) : nativeImage.createFromPath(icon).resize({ width: 22, height: 22 }));
 
 /** Tamanho pedido, centralizado no monitor principal do sistema e sem passar da área livre dele. */
 function onMainScreen(width: number, height: number): Electron.Rectangle {
@@ -166,7 +168,7 @@ async function start(): Promise<void> {
   };
   app.on('second-instance', (_e, argv) => { if (!argv.includes(HIDDEN)) show(); });
   try {
-    tray = new Tray(nativeImage.createFromPath(icon).resize({ width: 22, height: 22 }));
+    tray = new Tray(trayIcon());
     tray.setToolTip('TURZX Studio');
     tray.setContextMenu(Menu.buildFromTemplate([
       { label: 'Abrir', click: show },
