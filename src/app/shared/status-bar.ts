@@ -5,6 +5,7 @@ import type { Appearance } from '@shared/types';
 import { AppState } from '../core/app-state';
 import { Balloons } from '../core/balloons';
 import { Groups } from '../core/groups';
+import { invoke } from '../core/desktop';
 import { Logs } from '../core/logs';
 import { Player } from '../core/player';
 import { Unsaved } from '../core/unsaved';
@@ -42,7 +43,10 @@ const SYSTEMS: Record<string, string> = { linux: 'Linux', win32: 'Windows', darw
       <button type="button" class="logs" [class.on]="logs.open()" [attr.aria-expanded]="logs.open()" aria-controls="logs" (click)="logs.toggle()" pTooltip="Logs do app (F12)" tooltipPosition="top"><i class="pi pi-code" aria-hidden="true"></i>Logs
         @if (logs.counts().error; as n) { <b [attr.aria-label]="n === 1 ? '1 erro' : n + ' erros'">{{ n > 99 ? '99+' : n }}</b> }</button>
       <button type="button" (click)="nextLook()" [pTooltip]="look().tip" tooltipPosition="top" [attr.aria-label]="look().tip"><i class="pi" [class]="look().icon" aria-hidden="true"></i>{{ look().label }}</button>
-      <span [pTooltip]="'TURZX Studio ' + state.info().version + ' no ' + system()" tooltipPosition="top">v{{ state.info().version }}</span>
+      @if (state.update().step === 'ready') { <button type="button" class="new" (click)="install()" [pTooltip]="'Fechar, instalar a versão ' + state.update().version + ' e abrir de novo'" tooltipPosition="left"><i class="pi pi-refresh" aria-hidden="true"></i>Atualizar</button> }
+      @if (state.update().step === 'available') { <button type="button" class="new" (click)="state.openReleases()" [pTooltip]="'Versão ' + state.update().version + ' disponível. Clique para baixar'" tooltipPosition="left"><i class="pi pi-download" aria-hidden="true"></i>Nova versão</button> }
+      @if (state.update().step === 'downloading') { <span class="low" role="status"><i class="pi pi-download" aria-hidden="true"></i>{{ state.update().percent }}%</span> }
+      <button type="button" (click)="state.openSettings('geral')" [pTooltip]="'TURZX Studio ' + state.info().version + ' no ' + system() + '. Clique para ver as atualizações'" tooltipPosition="left">v{{ state.info().version }}</button>
     </div>
   `,
   styles: `
@@ -51,7 +55,7 @@ const SYSTEMS: Record<string, string> = { linux: 'Linux', win32: 'Windows', darw
     .bar > :not(.grow) { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border: 0; border-radius: 4px; background: none; color: inherit; font-size: inherit; text-decoration: none; font-variant-numeric: tabular-nums; }
     .bar > button { cursor: pointer; } .bar > button:hover, .bar > a:hover { background: light-dark(#eee, #333); color: var(--text); }
     .bar > .alert { color: var(--warn); } .pi { font-size: 12px; }
-    .bar > .logs.on { background: light-dark(#e3effa, #17394b); color: var(--accent); } b { padding: 0 6px; border-radius: 8px; background: var(--bad); color: light-dark(#fff, #000); font-size: 11px; line-height: 15px; font-weight: 600; }
+    .bar > .logs.on { background: light-dark(#e3effa, #17394b); color: var(--accent); } .bar > .new { color: var(--accent); font-weight: 600; } b { padding: 0 6px; border-radius: 8px; background: var(--bad); color: light-dark(#fff, #000); font-size: 11px; line-height: 15px; font-weight: 600; }
     .display { min-width: 0; max-width: 380px; } .air { min-width: 0; max-width: 300px; }
     em { font-style: normal; font-size: 11px; line-height: 15px; padding: 0 7px; border-radius: 10px; border: 1px solid var(--line); }
     .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
@@ -74,5 +78,6 @@ export class StatusBar {
   protected readonly source = computed(() => SOURCES[this.player.mode()]);
   protected readonly system = computed(() => SYSTEMS[this.state.info().platform] ?? this.state.info().platform);
   protected readonly look = computed(() => LOOKS[this.state.settings().appearance]);
+  protected async install(): Promise<void> { if (await this.unsaved.settle()) await this.state.attempt(() => invoke('updates:install')); }
   protected nextLook(): void { void this.state.saveSettings({ appearance: this.look().next }); }
 }

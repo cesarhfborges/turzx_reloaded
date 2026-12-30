@@ -13,6 +13,8 @@ export interface AppContext {
   settings: SettingsStore;
   bus: EventEmitter;
   resDir(): string;
+  /** Desliga tudo e libera a trava de cópia única, para a versão nova poder abrir. */
+  release(): Promise<void>;
   handle<K extends keyof IpcApi>(channel: K, fn: Handler<K>): void;
   emit<K extends keyof IpcEvents>(channel: K, payload: IpcEvents[K]): void;
 }
@@ -23,6 +25,6 @@ export interface AppModule {
   dispose?(): void | Promise<void>;
 }
 export const DEFAULT_SETTINGS: AppSettings = {
-  appearance: 'auto', mock: true, autostart: false, closeToTray: false, resDir: '',
+  appearance: 'auto', mock: true, autostart: false, closeToTray: false, autoUpdate: true, updateHours: 6, resDir: '',
   groups: [], activeGroup: '', customSensors: [], market: [], multimedia: MULTIMEDIA,
 };

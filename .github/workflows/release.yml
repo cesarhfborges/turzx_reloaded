@@ -1,0 +1,208 @@
+# Versão automática. A cada envio para a master:
+#   versão (pelas mensagens de commit) -> dependências -> conferência -> Linux e Windows, separados -> página de versões.
+# Sem feat, fix ou perf desde a última versão, para na conferência. Rodado à mão, gera os arquivos e não publica.
+name: Versão
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Uma versão por vez; a seguinte espera.
+concurrency:
+  group: versao
+
+jobs:
+  versao:
+    name: Escolher a versão
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      sha: ${{ steps.codigo.outputs.sha }}
+      versao: ${{ steps.conta.outputs.versao }}
+      lancar: ${{ steps.conta.outputs.lancar }}
+      gerar: ${{ steps.conta.outputs.lancar == 'true' || github.event_name == 'workflow_dispatch' }}
+    steps:
+      # A ponta da master, e não o commit que disparou: se esperou na fila, a versão anterior já conta.
+      - uses: actions/checkout@v7
+        with:
+          ref: master
+          fetch-depth: 0
+          filter: blob:none
+          sparse-checkout: scripts
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - id: codigo
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - id: conta
+        shell: bash # com este nome, uma falha antes do "|" derruba a etapa
+        run: node scripts/next-version.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+
+  dependencias:
+    name: Dependências (${{ matrix.os }})
+    needs: versao
+    strategy:
+      matrix:
+        os: ${{ fromJSON(needs.versao.outputs.gerar == 'true' && '["ubuntu-latest","windows-latest"]' || '["ubuntu-latest"]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.versao.outputs.sha }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      # Cada sistema tem os próprios módulos nativos: por isso um node_modules para cada um.
+      - id: modulos
+        uses: actions/cache@v6
+        with:
+          path: node_modules
+          key: modulos-${{ runner.os }}-${{ hashFiles('.nvmrc', 'package-lock.json') }}
+      - if: steps.modulos.outputs.cache-hit != 'true'
+        run: npm ci
+
+  conferir:
+    name: Conferir e compilar
+    needs: [versao, dependencias]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.versao.outputs.sha }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - uses: actions/cache/restore@v6
+        with:
+          path: node_modules
+          key: modulos-${{ runner.os }}-${{ hashFiles('.nvmrc', 'package-lock.json') }}
+          fail-on-cache-miss: true
+      - run: npm run build
+      - run: npm test
+      - uses: actions/upload-artifact@v7
+        with:
+          name: compilado
+          path: dist
+          if-no-files-found: error
+          retention-days: 1
+
+  linux:
+    name: Linux (.AppImage e .deb)
+    needs: [versao, conferir]
+    if: needs.versao.outputs.gerar == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.versao.outputs.sha }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - uses: actions/cache/restore@v6
+        with:
+          path: node_modules
+          key: modulos-${{ runner.os }}-${{ hashFiles('.nvmrc', 'package-lock.json') }}
+          fail-on-cache-miss: true
+      - uses: actions/download-artifact@v8
+        with:
+          name: compilado
+          path: dist
+      # Só depois do cache, porque a versão também fica no package-lock.json.
+      - run: npm version ${{ needs.versao.outputs.versao }} --no-git-tag-version --allow-same-version
+      - run: npx electron-builder --linux --x64 --publish never
+      - run: node scripts/check-release.mjs linux
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pacote-linux
+          path: |
+            release/*.AppImage
+            release/*.deb
+            release/latest-linux.yml
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  windows:
+    name: Windows (instalador e portátil)
+    needs: [versao, conferir]
+    if: needs.versao.outputs.gerar == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      # Sem isto o Git trocaria o fim de linha dos temas que vão no pacote, e a chave do cache não bateria.
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.versao.outputs.sha }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - uses: actions/cache/restore@v6
+        with:
+          path: node_modules
+          key: modulos-${{ runner.os }}-${{ hashFiles('.nvmrc', 'package-lock.json') }}
+          fail-on-cache-miss: true
+      - uses: actions/download-artifact@v8
+        with:
+          name: compilado
+          path: dist
+      # Só depois do cache, porque a versão também fica no package-lock.json.
+      - run: npm version ${{ needs.versao.outputs.versao }} --no-git-tag-version --allow-same-version
+      - run: npx electron-builder --win --x64 --publish never
+      - run: node scripts/check-release.mjs windows
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pacote-windows
+          path: |
+            release/*.exe
+            release/*.exe.blockmap
+            release/*.zip
+            release/latest.yml
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  publicar:
+    name: Página de versões
+    needs: [versao, linux, windows]
+    if: needs.versao.outputs.lancar == 'true' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.versao.outputs.sha }}
+          fetch-depth: 0
+          filter: blob:none
+          sparse-checkout: scripts
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: pacote-*
+          path: ${{ runner.temp }}/pacotes
+          merge-multiple: true
+      - run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          scripts/publish-version.sh '${{ needs.versao.outputs.versao }}' "$RUNNER_TEMP/pacotes"

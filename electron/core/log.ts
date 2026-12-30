@@ -10,7 +10,7 @@ export const log = { error: say('error'), warn: say('warn'), info: say('info'), 
 
 const PARTS: Record<string, string> = {
   config: 'Configurações', settings: 'Configurações', themes: 'Temas', media: 'Mídia', fonts: 'Fontes', sensors: 'Sensores', display: 'Display',
-  system: 'Sistema', hwlibs: 'Bibliotecas', weather: 'Clima', market: 'Cotações', startup: 'Sistema', music: 'Multimídia', notices: 'Multimídia', window: 'Janela',
+  system: 'Sistema', hwlibs: 'Bibliotecas', weather: 'Clima', market: 'Cotações', startup: 'Sistema', updates: 'Atualização', logs: 'Logs', music: 'Multimídia', notices: 'Multimídia', window: 'Janela',
 };
 /** Nome da parte do app que atende um canal, como `themes:save`. */
 export const partOf = (channel: string): string => PARTS[channel.split(':')[0]] ?? 'App';

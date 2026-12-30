@@ -1,5 +1,6 @@
 /** Tipos comuns à janela (Angular) e ao processo principal (Electron). */
 import type { LogEntry } from './logs.ts';
+import type { UpdateState } from './updates.ts';
 import type { Access, Multimedia, MusicState, Notice } from './multimedia.ts';
 
 export type SensorValue = number | string | number[] | null;
@@ -43,6 +44,9 @@ export interface AppSettings {
   mock: boolean;
   autostart: boolean;
   closeToTray: boolean;
+  /** Procurar, baixar e instalar versões novas sozinho, e de quantas em quantas horas. */
+  autoUpdate: boolean;
+  updateHours: number;
   resDir: string;
   groups: ScreenGroup[];
   activeGroup: string;
@@ -122,6 +126,10 @@ export interface IpcApi {
   'music:command': (what: 'toggle' | 'next' | 'previous' | 'seek' | 'player', value?: number | string) => void;
   'music:volume': (percent: number | 'mute') => void;
   'notices:state': () => { access: Access; recent: Notice[] };
+  'updates:state': () => UpdateState;
+  'updates:check': () => UpdateState;
+  /** Fecha o app, instala a versão baixada e abre de novo. */
+  'updates:install': () => void;
   'logs:list': () => LogEntry[];
   'logs:clear': () => void;
   /** Pergunta onde salvar e devolve o nome do arquivo. */
@@ -145,6 +153,7 @@ export interface IpcEvents {
   /** Registros novos, ou antigos que se repetiram. */
   'logs:added': LogEntry[];
   'logs:cleared': null;
+  'updates:changed': UpdateState;
   'menu:command': string;
   'window:closing': null;
 }

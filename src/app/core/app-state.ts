@@ -2,6 +2,7 @@ import { computed, inject, Injectable, linkedSignal, signal } from '@angular/cor
 import { MessageService } from 'primeng/api';
 import { describeSensor, marketSource } from '@shared/catalog';
 import { sizeFromTheme, themeSizesFor } from '@shared/models';
+import { NO_UPDATE, RELEASES, type UpdateState } from '@shared/updates';
 import type { AppSettings, ConfigData, DisplayStatus, SystemInfo, ThemeInfo } from '@shared/types';
 import { invoke, listen } from './desktop';
 
@@ -15,6 +16,7 @@ export class AppState {
   readonly settings = signal<AppSettings>(null!);
   readonly themes = signal<ThemeInfo[]>([]);
   readonly info = signal<SystemInfo>({ platform: '', locale: 'pt-BR', version: '', ports: [], interfaces: [], fans: [], autoFan: null });
+  readonly update = signal<UpdateState>(NO_UPDATE);
   readonly status = signal<DisplayStatus>(STOPPED);
   /** Muda quando uma tela é gravada, para as miniaturas recarregarem. */
   readonly themeChange = signal<{ name: string; n: number }>({ name: '', n: 0 });
@@ -36,6 +38,12 @@ export class AppState {
     this.themes.set(themes);
     this.status.set(status);
     void this.refreshInfo();
+    void invoke('updates:state').then((u) => this.update.set(u));
+    listen('updates:changed', (u) => {
+      const old = this.update();
+      this.update.set(u);
+      if (u.step !== old.step && u.step === 'ready') this.notify(`Versão ${u.version} baixada. Use o botão na barra de status para atualizar.`, 'info');
+    });
     listen('config:changed', (c) => this.config.set(c));
     listen('settings:changed', (s) => this.applySettings(s));
     listen('display:changed', (s) => this.status.set(s));
@@ -61,6 +69,8 @@ export class AppState {
   async useTheme(name: string): Promise<void> { await this.attempt(() => invoke('config:save', { config: { THEME: name } })); }
   async startDisplay(): Promise<void> { await this.attempt(() => invoke('display:start')); }
   async stopDisplay(): Promise<void> { await this.attempt(() => invoke('display:stop')); }
+  async checkUpdate(): Promise<void> { await this.attempt(() => invoke('updates:check')); }
+  openReleases(): void { void invoke('system:openExternal', RELEASES); }
   openSettings(tab = 'geral'): void { this.settingsTab.set(tab); this.settingsOpen.set(true); }
 
   notify(text: string, severity: 'success' | 'info' | 'warn' | 'error' = 'success'): void {

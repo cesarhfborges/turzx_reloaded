@@ -6,6 +6,7 @@ import { app, BrowserWindow, ipcMain, Menu, nativeImage, nativeTheme, net, proto
 import type { AppContext } from './core/context.ts';
 import { CloseGuard } from './core/close-guard.ts';
 import { book, fromWindow, log, partOf } from './core/log.ts';
+import { portableData } from './core/install-kind.ts';
 import { hotReload } from './core/hot-reload.ts';
 import { isInstalling } from './modules/hwlibs.ts';
 import { firstRun } from './core/first-run.ts';
@@ -29,6 +30,8 @@ let quiet = !shot && process.argv.includes(HIDDEN);
 const root = app.getAppPath();
 const ui = join(root, 'dist', 'ui', 'browser');
 
+const beside = portableData();
+if (beside) app.setPath('userData', beside);
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, codeCache: true } }]);
 if (shot) {
   // A foto não divide perfil nem trava com a janela que a pessoa já tem aberta.
@@ -103,7 +106,8 @@ function reopen(): void {
 
 async function start(): Promise<void> {
   const data = app.isPackaged ? app.getPath('userData') : root;
-  if (app.isPackaged) await firstRun(process.resourcesPath, data);
+  // Sem pacote, só o config.yaml de fábrica: uma cópia nova do código já abre.
+  await firstRun(app.isPackaged ? process.resourcesPath : join(root, 'defaults'), data);
   // A foto trabalha em cópias, para os testes nunca mexerem nas configurações da pessoa.
   const prefs = shot ? app.getPath('userData') : data;
   if (shot) {
@@ -115,6 +119,7 @@ async function start(): Promise<void> {
   const ctx: AppContext = {
     paths: { root, data }, settings, config, bus: new EventEmitter(),
     resDir: () => (settings.get().resDir && existsSync(join(settings.get().resDir, 'themes')) ? settings.get().resDir : join(data, 'res_ap')),
+    release: async () => { await shutdown(); app.releaseSingleInstanceLock(); },
     handle: (channel, fn) => ipcMain.handle(channel, async (_e, ...args) => {
       try { return await (fn as (...a: unknown[]) => unknown)(...args); }
       catch (e) { log.error(partOf(channel), (e as Error)?.message || String(e), `Pedido: ${channel}\n${(e as Error)?.stack ?? ''}`); throw e; }
@@ -182,13 +187,15 @@ process.on('unhandledRejection', (e) => log.error('App', (e as Error)?.message |
 process.on('warning', (w) => book.add('warn', 'App', w.message, w.stack));
 app.on('window-all-closed', () => app.quit());
 let disposed = false;
+/** Apaga o display e encerra os módulos, uma vez só. */
+const shutdown = async (): Promise<void> => { if (!disposed) await Promise.allSettled(MODULES.map(async (m) => m.dispose?.())); disposed = true; };
 app.on('before-quit', (e) => {
   if (!shot && !disposed && guard.holdQuit()) { quitting = false; e.preventDefault(); return; }
   quitting = true;
   if (disposed || shot) return;
   // Apaga o display antes de sair, como o original.
   e.preventDefault();
-  void Promise.allSettled(MODULES.map(async (m) => m.dispose?.())).then(() => { disposed = true; app.quit(); });
+  void shutdown().then(() => app.quit());
 });
 for (const s of ['SIGINT', 'SIGTERM'] as const) process.on(s, () => { guard.off = true; app.quit(); });
 app.whenReady().then(start).catch((e) => { console.error(e); app.exit(1); });

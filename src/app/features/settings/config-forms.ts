@@ -9,6 +9,7 @@ import { Tooltip } from 'primeng/tooltip';
 import { HW_SENSORS, modelOf, MODELS, revisionOf, sizeFromTheme, sizesOf, themeSizesFor, WEATHER_LANGS, WEATHER_UNITS } from '@shared/models';
 import type { GeoPlace, StartupInfo } from '@shared/types';
 import { isSamplePlace, providerOf, WEATHER_EVERY, WEATHER_PROVIDERS, weatherMinutes } from '@shared/weather';
+import { hoursOf, UPDATE_HOURS } from '@shared/updates';
 import { AppState } from '../../core/app-state';
 import { invoke } from '../../core/desktop';
 
@@ -203,14 +204,39 @@ export class WeatherForm {
         <p-button label="Escolher" severity="secondary" size="small" (onClick)="choose()" />
         @if (s().resDir) { <p-button label="Usar a do app" severity="secondary" size="small" (onClick)="state.saveSettings({ resDir: '' })" /> }</div>
       <p class="wide muted">Escolha a pasta "res" do programa original para os dois compartilharem os mesmos temas.</p>
+      <h2 class="wide updates">Atualizações</h2>
+      <span>Atualizar o app automaticamente</span>
+      <p-toggleswitch ariaLabel="Atualizar o app automaticamente" [ngModel]="s().autoUpdate" (ngModelChange)="state.saveSettings({ autoUpdate: $event })" />
+      <label for="updates">Procurar ao abrir e a cada</label>
+      <p-select inputId="updates" [options]="hours" optionLabel="label" optionValue="value" [disabled]="!s().autoUpdate" [ngModel]="every()" (ngModelChange)="state.saveSettings({ updateHours: $event })" appendTo="body" />
+      <span>Versão {{ state.info().version }}</span>
+      <div class="row"><p-button label="Verificar agora" icon="pi pi-refresh" severity="secondary" size="small" [loading]="u().step === 'checking'" [disabled]="u().kind === 'none' || u().step === 'downloading' || u().step === 'installing'" (onClick)="state.checkUpdate()" />
+        @if (u().step === 'available') { <p-button label="Baixar" icon="pi pi-download" size="small" (onClick)="state.openReleases()" /> }
+        <span class="grow muted" role="status">{{ news() }}</span></div>
+      <p class="wide muted">{{ how() }}</p>
     </div>
   `,
+  styles: `.updates { margin: 14px 0 4px }`,
 })
 export class GeneralForm {
   protected readonly state = inject(AppState);
   protected readonly s = this.state.settings;
   protected readonly d = this.state.draft;
   protected readonly looks = [{ value: 'auto', label: 'Automática (segue o sistema)' }, { value: 'light', label: 'Clara' }, { value: 'dark', label: 'Escura' }];
+  protected readonly u = this.state.update;
+  protected readonly hours = UPDATE_HOURS.map((value) => ({ value, label: value === 1 ? '1 hora' : `${value} horas` }));
+  protected readonly every = computed(() => hoursOf(this.s().updateHours));
+  protected readonly news = computed(() => {
+    const u = this.u(), at = u.checkedAt ? new Date(u.checkedAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
+    return { idle: '', checking: 'Procurando…', latest: `Você está com a versão mais recente (visto às ${at})`, available: `Versão ${u.version} disponível`, downloading: `Baixando a versão ${u.version}: ${u.percent}%`, ready: `Versão ${u.version} pronta: use "Atualizar" na barra de status`, installing: 'Instalando…', error: u.message }[u.step];
+  });
+  protected readonly how = computed(() => ({
+    none: 'Disponível no app instalado; aqui ele está rodando direto do código.',
+    appimage: 'A versão nova é baixada em segundo plano e entra ao sair do app, ou na hora pela barra de status.',
+    nsis: 'A versão nova é baixada em segundo plano e entra ao sair do app, ou na hora pela barra de status.',
+    deb: 'A versão nova é baixada em segundo plano. Para instalar, use a barra de status; o sistema pede a sua senha.',
+    portable: 'Na versão portátil o app só avisa: baixe o novo .zip e extraia por cima. Seus dados ficam na pasta "dados".',
+  })[this.u().kind]);
   protected readonly startup = signal<StartupInfo | null>(null);
   constructor() { void this.state.attempt(() => invoke('startup:get')).then((s) => this.startup.set(s)); }
   protected async boot(on: boolean): Promise<void> {
