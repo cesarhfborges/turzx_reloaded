@@ -13,6 +13,7 @@ export const FEATURES: Feature[] = [
   { path: 'grupos', label: 'Grupos', icon: 'pi-th-large', menu: true, load: () => import('./groups/group-list').then((m) => m.GroupList) },
   { path: 'temas', label: 'Temas', icon: 'pi-palette', menu: true, load: () => import('./themes/theme-library').then((m) => m.ThemeLibrary) },
   { path: 'multimidia', label: 'Multimídia', icon: 'pi-headphones', menu: true, load: () => import('./multimedia/multimedia-page').then((m) => m.MultimediaPage) },
+  { path: 'sensores', label: 'Sensores', icon: 'pi-wave-pulse', menu: true, load: () => import('./sensors/sensors-page').then((m) => m.SensorsPage) },
   { path: 'temas/:theme', label: 'Editor', load: () => import('./editor/editor').then((m) => m.Editor) },
   { path: 'grupos/:id', label: 'Telas do grupo', load: () => import('./groups/group-detail').then((m) => m.GroupDetail) },
   { path: 'grupos/:id/tela/:theme', label: 'Editor', load: () => import('./editor/editor').then((m) => m.Editor) },

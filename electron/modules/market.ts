@@ -4,7 +4,8 @@ import type { MarketAsset, SensorSnapshot } from '../../shared/types.ts';
 import type { AppModule } from '../core/context.ts';
 import { log } from '../core/log.ts';
 
-const EVERY = 60_000;
+/** De quanto em quanto tempo cada ativo é consultado; se a consulta falhar, tenta de novo antes. */
+export const EVERY = 10 * 60_000, RETRY = 60_000;
 const COINGECKO = 'https://api.coingecko.com/api/v3';
 const YAHOO = 'https://query1.finance.yahoo.com';
 
@@ -57,6 +58,8 @@ export async function fetchQuotes(refs: MarketRef[]): Promise<SensorSnapshot> {
   for (const j of await Promise.allSettled(jobs)) if (j.status === 'rejected') log.warn('Cotações', j.reason?.message ?? String(j.reason));
   return out;
 }
+/** O ativo está na hora de ser consultado? `at` é quando foi a última consulta e `ok`, se ela trouxe o preço. */
+export const due = (last: { at: number; ok: boolean } | undefined, now: number): boolean => !last || now - last.at >= (last.ok ? EVERY : RETRY);
 export async function searchAssets(kind: 'crypto' | 'stock', query: string): Promise<MarketAsset[]> {
   const q = encodeURIComponent(query.trim());
   if (!q) return [];
@@ -71,7 +74,7 @@ let timer: NodeJS.Timeout | undefined;
 export const marketModule: AppModule = {
   id: 'market',
   setup(ctx) {
-    const seen = new Map<string, number>();
+    const seen = new Map<string, { at: number; ok: boolean }>();
     let running = false;
     let wanted: string[] = [];
     const tick = async () => {
@@ -79,12 +82,16 @@ export const marketModule: AppModule = {
       const refs = new Map<string, MarketRef>();
       for (const id of wanted) {
         const r = parseMarket(id);
-        if (r && Date.now() - (seen.get(r.key) ?? 0) > EVERY) refs.set(r.key, r);
+        if (r && due(seen.get(r.key), Date.now())) refs.set(r.key, r);
       }
       if (!refs.size) return;
       running = true;
-      for (const k of refs.keys()) seen.set(k, Date.now());
-      try { ctx.bus.emit('sensors:publish', await fetchQuotes([...refs.values()])); } finally { running = false; }
+      for (const k of refs.keys()) seen.set(k, { at: Date.now(), ok: false });
+      try {
+        const got = await fetchQuotes([...refs.values()]);
+        for (const [k, last] of seen) if (refs.has(k)) last.ok = typeof got[`${k}:PRICE`] === 'number';
+        ctx.bus.emit('sensors:publish', got);
+      } finally { running = false; }
     };
     ctx.bus.on('sensors:need', (ids: string[]) => { wanted = ids; void tick(); });
     timer = setInterval(() => void tick(), 3000);

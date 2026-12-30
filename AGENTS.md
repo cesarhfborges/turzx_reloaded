@@ -34,7 +34,7 @@ Todo envio para a `master` passa por `.github/workflows/release.yml`: escolhe a 
 | `electron/modules` | Um arquivo por recurso: sensores, mercado, clima, temas, mídia, display |
 | `electron/drivers` | Comunicação com cada modelo de display |
 | `src/app/engine` | Desenho das telas |
-| `src/app/features` | Páginas: Painel, Grupos, Temas, Multimídia, Editor, Configurações |
+| `src/app/features` | Páginas: Painel, Grupos, Temas, Multimídia, Sensores, Editor, Configurações |
 
 O conceito central é o **grupo** (`shared/groups.ts`): painéis ou player de mídia. O Painel só escolhe o grupo e como ele toca. Configurações de display e de monitoramento ficam apenas em Configurações.
 

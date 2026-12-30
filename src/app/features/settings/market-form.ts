@@ -73,7 +73,7 @@ export class MarketSearch {
           <p-button icon="pi pi-trash" severity="secondary" [text]="true" [ariaLabel]="'Remover ' + r.asset.ticker" (onClick)="drop(r.asset)" /></div>
       } @empty { <p class="muted">Nenhum ativo ainda. Busque um acima.</p> }
     </div>
-    <p class="muted"><small>Cotações da CoinGecko (cripto) e do Yahoo Finance (ações), atualizadas a cada minuto e possivelmente com atraso. Só o código do ativo é enviado.</small></p>
+    <p class="muted"><small>Cotações da CoinGecko (cripto) e do Yahoo Finance (ações), atualizadas a cada 10 minutos e possivelmente com atraso. Só o código do ativo é enviado.</small></p>
   `,
   styles: `.intro { margin-bottom: 12px } .list { margin: 16px 0 } .asset { display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--line); padding: 3px 0 } .asset b { min-width: 74px } .chg { min-width: 74px; text-align: right } .up { color: var(--good) }`,
 })
