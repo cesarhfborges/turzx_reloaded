@@ -46,7 +46,7 @@ const SYSTEMS: Record<string, string> = { linux: 'Linux', win32: 'Windows', darw
       @if (state.update().step === 'ready') { <button type="button" class="new" (click)="install()" [pTooltip]="'Fechar, instalar a versão ' + state.update().version + ' e abrir de novo'" tooltipPosition="left"><i class="pi pi-refresh" aria-hidden="true"></i>Atualizar</button> }
       @if (state.update().step === 'available') { <button type="button" class="new" (click)="state.openReleases()" [pTooltip]="'Versão ' + state.update().version + ' disponível. Clique para baixar'" tooltipPosition="left"><i class="pi pi-download" aria-hidden="true"></i>Nova versão</button> }
       @if (state.update().step === 'downloading') { <span class="low" role="status"><i class="pi pi-download" aria-hidden="true"></i>{{ state.update().percent }}%</span> }
-      <button type="button" (click)="state.openSettings('geral')" [pTooltip]="'TURZX Studio ' + state.info().version + ' no ' + system() + '. Clique para ver as atualizações'" tooltipPosition="left">v{{ state.info().version }}</button>
+      <button type="button" (click)="state.openSettings('sobre')" [pTooltip]="'TURZX Studio ' + state.info().version + ' no ' + system() + '. Clique para ver as atualizações'" tooltipPosition="left">v{{ state.info().version }}</button>
     </div>
   `,
   styles: `

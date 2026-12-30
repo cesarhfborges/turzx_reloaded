@@ -43,7 +43,7 @@ O conceito central é o **grupo** (`shared/groups.ts`): painéis ou player de m�
 - **Página:** uma linha em `src/app/features/registry.ts`; com `menu: true` ela entra no menu do topo.
 - **Barra de status:** `src/app/shared/status-bar.ts`, o rodapé do app (display, o que está no ar, avisos, aparência, versão). O que some em janela estreita leva a classe `low`.
 - **Logs:** no processo principal, `log.info('Parte', 'mensagem', 'detalhe')` (`electron/core/log.ts`); na janela, `console.warn('[Parte] mensagem')` já chega ao painel. Erro em um canal de `IpcApi` é registrado sozinho. O livro, o filtro e o texto para copiar ficam em `shared/logs.ts` (com testes), o painel em `src/app/shared/log-panel.ts` (botão Logs ou F12). Ficam só na memória; nunca registre senhas, chaves, avisos nem músicas.
-- **Atualização do app:** `electron/modules/updates.ts` (electron-updater), com as regras em `shared/updates.ts` (com testes) e a escolha em Configurações > Geral. O nome do AppImage não leva a versão, para o arquivo da pessoa continuar no mesmo lugar. A versão portátil do Windows só avisa. Antes de instalar, `ctx.release()` desliga o display e solta a trava de cópia única.
+- **Atualização do app:** `electron/modules/updates.ts` (electron-updater), com as regras em `shared/updates.ts` (com testes) e a escolha em Configurações > Sobre (`about-form.ts`). O nome do AppImage não leva a versão, para o arquivo da pessoa continuar no mesmo lugar. A versão portátil do Windows só avisa. Antes de instalar, `ctx.release()` desliga o display e solta a trava de cópia única.
 - **Recurso do processo principal:** implemente `AppModule` (`electron/core/context.ts`), inclua em `electron/modules/index.ts` e declare os canais em `IpcApi` (`shared/types.ts`).
 - **Sensor:** descreva-o em `shared/catalog.ts` e entregue o valor em um módulo. Ele aparece sozinho como origem de dados no editor.
 - **Algo que se edita e se salva:** registre em `Unsaved.watch()` (`src/app/core/unsaved.ts`). Fechar a janela, sair do app ou trocar de página passa a perguntar entre salvar, descartar e continuar. Nunca recupere rascunhos depois de fechar.
@@ -68,7 +68,7 @@ O conceito central é o **grupo** (`shared/groups.ts`): painéis ou player de m�
 - Componentes independentes, `ChangeDetectionStrategy.OnPush`, sem zone.js. Estado em `signal`, `computed`, `linkedSignal`; `effect` só para falar com algo de fora.
 - `input()`, `output()`, `model()`, `viewChild()` e `inject()`; `@if`, `@for`, `@switch`. Eventos do elemento no campo `host`. Nada de `@Input`, `@Output`, `@HostListener`, `*ngIf`, `*ngFor`, `ngClass`.
 - PrimeNG: não use `styleClass`, `transitionOptions`, nem `label`/`icon` na diretiva `pButton`. Use `class`, `<p-button>` e as opções `pt`.
-- Só menu no topo, nunca lateral. Toda cor precisa funcionar no claro e no escuro (`light-dark()` ou as variáveis de `src/styles.css`).
+- O menu do app fica só no topo, nunca lateral. Dentro de Configurações, os assuntos ficam à esquerda e o conteúdo à direita. Toda cor precisa funcionar no claro e no escuro (`light-dark()` ou as variáveis de `src/styles.css`).
 
 ## Documentação para IAs
 

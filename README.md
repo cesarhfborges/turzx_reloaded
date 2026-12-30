@@ -68,7 +68,7 @@ Para tudo funcionar sozinho, ligue em **Configurações > Geral** as opções "A
 - **Dados disponíveis:** CPU, GPU, memória, disco, rede, ping, data e hora, tempo ligado, clima, criptomoedas, ações e qualquer comando seu (sensores personalizados).
 - **Multimídia (Linux):** música, volume e avisos do computador aparecem por cima da tela, em vários estilos. Só funciona com a sua permissão, e os avisos nunca são gravados.
 - **Logs:** botão **Logs** na barra de baixo, ou **F12**. Filtra por nível, parte do app e texto; copia e salva em arquivo.
-- **Atualização automática:** procura versões novas ao abrir e a cada 6 horas. Em **Configurações > Geral** dá para desligar, mudar o intervalo ou verificar na hora.
+- **Atualização automática:** procura versões novas ao abrir e a cada 6 horas. Em **Configurações > Sobre** dá para verificar na hora, mudar o intervalo ou desligar.
 
 ![Notificações no display e painel de logs](docs/img/logs.png)
 

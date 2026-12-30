@@ -15,6 +15,9 @@ export class Player {
   private readonly groups = inject(Groups);
   readonly renderer = new ThemeRenderer();
   readonly current = signal<GroupItem | null>(null);
+  /** A tela que já está desenhada: logo depois da troca, o desenho ainda é o da anterior. */
+  readonly shown = signal('');
+  private loaded = '';
   readonly title = computed(() => { const i = this.current(); return i ? itemName(i) : ''; });
   readonly error = signal<string | null>(null);
   readonly problems = signal<string[]>([]);
@@ -31,6 +34,8 @@ export class Player {
   /** Telas da sequência: as que existem e estão ligadas. */
   readonly sequence = computed(() => available(this.groups.active(), this.groups.themeNames(), true));
   readonly rotating = computed(() => this.groups.active().play === 'rotate' && this.sequence().length > 1);
+  /** Por onde os botões anterior e próxima passam: na sequência, só as ligadas; no modo individual, todas. */
+  readonly stops = computed(() => { const g = this.groups.active(); return g.play === 'rotate' ? this.sequence() : this.groups.items(g); });
   readonly mode = computed<DataMode>(() => ({ STATIC: 'static', STUB: 'random' } as Record<string, DataMode>)[this.state.config().config.HW_SENSORS] ?? 'live');
   /** Tamanho do display, para a mídia ocupar a tela certa. */
   private readonly size = computed(() => this.state.displaySizes()[0] ?? '3.5"');
@@ -75,7 +80,7 @@ export class Player {
     if (g.play === 'rotate' && i.enabled) this.show(i); else void this.groups.pick(g, i);
   }
   step(by: 1 | -1): void {
-    const next = neighbor(this.sequence(), this.current()?.id, by);
+    const next = neighbor(this.stops(), this.current()?.id, by);
     if (next) this.jump(next);
   }
 
@@ -88,8 +93,11 @@ export class Player {
       const text = i?.theme ? await invoke('themes:read', i.theme) : mediaTheme(i, size, g.orientation);
       if (key !== this.opened) return;
       this.error.set(this.renderer.setText(i?.theme ?? `${MEDIA}/${i?.id ?? ''}`, text).error);
+      this.loaded = i?.id ?? '';
+      // Com erro não há desenho novo para esperar.
+      if (this.error()) this.shown.set(this.loaded);
       this.need();
-    } catch (e) { this.error.set((e as Error).message); }
+    } catch (e) { this.error.set((e as Error).message); this.loaded = i?.id ?? ''; this.shown.set(this.loaded); }
   }
   private need(): void { void invoke('sensors:need', 'player', this.mode() === 'live' ? this.renderer.sensors() : this.renderer.sensors().filter((s) => s.startsWith('MARKET:') || s.startsWith('CUSTOM.'))); }
 
@@ -106,6 +114,7 @@ export class Player {
       if (now >= this.until) { const next = neighbor(this.sequence(), i.id, 1); if (next) this.show(next); }
     }
     if (this.renderer.update(now)) {
+      if (this.shown() !== this.loaded) this.shown.set(this.loaded);
       const p = this.renderer.problems;
       if (p.join() !== this.problems().join()) this.problems.set(p);
     }

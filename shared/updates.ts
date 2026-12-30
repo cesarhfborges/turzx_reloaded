@@ -1,6 +1,7 @@
 /** Atualização do próprio app, pela página de versões do GitHub. */
 export const REPO = { owner: 'cesarhfborges', repo: 'turzx_reloaded' };
 export const RELEASES = `https://github.com/${REPO.owner}/${REPO.repo}/releases/latest`;
+export const PROJECT = `https://github.com/${REPO.owner}/${REPO.repo}`;
 export const UPDATE_HOURS = [1, 3, 6, 12, 24];
 export const DEFAULT_HOURS = 6;
 /** Uma falha, como estar sem rede, não espera o intervalo inteiro. */

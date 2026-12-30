@@ -38,7 +38,7 @@ import { UnsavedDialog } from './shared/unsaved-dialog';
       <app-status-bar />
     }
     <p-dialog header="Configurações" [visible]="state.settingsOpen()" (visibleChange)="$event || closeSettings()" [modal]="true" [dismissableMask]="true"
-      [draggable]="false" [style]="{ width: '920px', height: '86vh', maxWidth: '96vw' }" [contentStyle]="{ flex: '1', display: 'flex', minHeight: '0', padding: '0' }">
+      [draggable]="false" [style]="{ width: '1000px', height: '86vh', maxWidth: '96vw' }" [contentStyle]="{ flex: '1', display: 'flex', minHeight: '0', padding: '0' }">
       @if (state.settingsOpen()) { <app-settings-panel (closed)="state.settingsOpen.set(false)" (detach)="detach()" /> }
     </p-dialog>
     <app-unsaved-dialog />
