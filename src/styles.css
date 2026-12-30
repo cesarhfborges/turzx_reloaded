@@ -17,6 +17,13 @@ html, body { height: 100%; margin: 0; }
 body { background: var(--bg); color: var(--text); font: 14px/1.4 'Noto Sans', 'Segoe UI', system-ui, sans-serif; overflow: hidden; }
 main > :not(router-outlet) { flex: 1; min-width: 0; min-height: 0; }
 app-root { display: flex; flex-direction: column; height: 100%; }
+/* Títulos, cartões e listas não são texto para marcar: só campos, o código e o que foi feito para copiar. */
+body { user-select: none; }
+input, textarea, [contenteditable='true'], .cm-content, .copy, .copy * { user-select: text; }
+/* Controles que por dentro são campos, mas não têm texto para marcar. */
+input:is([type='checkbox'], [type='radio'], [type='range'], [type='color'], .p-colorpicker-preview) { user-select: none; }
+.copy { cursor: text; }
+img, a { -webkit-user-drag: none; }
 h2 { font-size: 17px; font-weight: 500; margin: 0 0 10px; }
 h3 { font-size: 15px; font-weight: 500; margin: 0; }
 p { margin: 0; }
@@ -40,5 +47,13 @@ a.link:hover, button.link:hover { text-decoration: underline; }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: var(--line); border-radius: 5px; border: 2px solid transparent; background-clip: padding-box; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-/* Avisos acima da barra de status. */
-.p-toast.p-toast-bottom-right { bottom: 42px !important; }
+/* Avisos acima da barra de status e do painel de logs. */
+.p-toast.p-toast-bottom-right { bottom: calc(42px + var(--dock, 0px)) !important; }
+/* Arrastar para ordenar: o que viaja, o lugar que ele vai ocupar e os vizinhos abrindo espaço. */
+.cdk-drag-preview { box-shadow: 0 10px 30px #0008; }
+.cdk-drag-placeholder { opacity: .25; }
+.cdk-drag-animating, .cdk-drop-list-dragging .cdk-drag:not(.cdk-drag-placeholder) { transition: transform .18s; }
+.cdk-drop-list-dragging, .cdk-drop-list-dragging * { cursor: grabbing !important; }
+.grab { display: grid; place-items: center; flex: none; width: 26px; height: 30px; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: grab; }
+.grab:hover { color: var(--text); }
+.grab i { font-size: 12px; }

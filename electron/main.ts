@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { app, BrowserWindow, ipcMain, Menu, nativeImage, nativeTheme, net, protocol, screen, Tray } from 'electron';
 import type { AppContext } from './core/context.ts';
 import { CloseGuard } from './core/close-guard.ts';
+import { book, fromWindow, log, partOf } from './core/log.ts';
 import { hotReload } from './core/hot-reload.ts';
 import { isInstalling } from './modules/hwlibs.ts';
 import { firstRun } from './core/first-run.ts';
@@ -65,7 +66,13 @@ function openWindow(route: string, o: Electron.BrowserWindowConstructorOptions):
   w.removeMenu();
   w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   w.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('app://ui/')) e.preventDefault(); });
-  w.webContents.on('console-message', (e) => { if (e.level === 'error' || shot) console.log(`[janela] ${e.message}`); });
+  w.webContents.on('console-message', (e) => {
+    fromWindow(e.level, e.message, e.sourceId ? `${e.sourceId}:${e.lineNumber}` : '');
+    if (e.level === 'error' || shot) console.log(`[janela] ${e.message}`);
+  });
+  w.webContents.on('render-process-gone', (_e, d) => { if (d.reason !== 'clean-exit') log.error('Janela', `A janela parou de funcionar (${d.reason}, código ${d.exitCode}).`); });
+  w.on('unresponsive', () => log.warn('Janela', 'A janela não está respondendo.'));
+  w.on('responsive', () => log.info('Janela', 'A janela voltou a responder.'));
   // A janela da foto nunca aparece na tela da pessoa.
   if (!shot && !quiet) w.once('ready-to-show', () => { w.show(); keepOnMainScreen(w, o as Electron.Rectangle); });
   void w.loadURL(`app://ui/index.html#/${route}`);
@@ -108,7 +115,10 @@ async function start(): Promise<void> {
   const ctx: AppContext = {
     paths: { root, data }, settings, config, bus: new EventEmitter(),
     resDir: () => (settings.get().resDir && existsSync(join(settings.get().resDir, 'themes')) ? settings.get().resDir : join(data, 'res_ap')),
-    handle: (channel, fn) => ipcMain.handle(channel, (_e, ...args) => (fn as (...a: unknown[]) => unknown)(...args)),
+    handle: (channel, fn) => ipcMain.handle(channel, async (_e, ...args) => {
+      try { return await (fn as (...a: unknown[]) => unknown)(...args); }
+      catch (e) { log.error(partOf(channel), (e as Error)?.message || String(e), `Pedido: ${channel}\n${(e as Error)?.stack ?? ''}`); throw e; }
+    }),
     emit: (channel, payload) => BrowserWindow.getAllWindows().forEach((w) => { if (!w.webContents.isDestroyed()) w.webContents.send(channel, payload); }),
   };
   protocol.handle('app', async (req) => {
@@ -123,6 +133,7 @@ async function start(): Promise<void> {
     } catch { return new Response('', { status: 404 }); }
   });
 
+  log.info('App', `TURZX Studio ${app.getVersion()} iniciado`, `Sistema: ${process.platform} ${process.arch}\nElectron ${process.versions.electron}, Node ${process.versions.node}\nDados: ${data}\nTemas: ${ctx.resDir()}`);
   for (const m of MODULES) await m.setup(ctx);
   ctx.handle('window:settings', () => {
     if (settingsWin && !settingsWin.isDestroyed()) { settingsWin.focus(); return; }
@@ -165,6 +176,10 @@ async function start(): Promise<void> {
   if (!app.isPackaged) hotReload(root, reopen, (part) => isInstalling() || (part === 'main' && guard.pending));
 }
 
+// Só observa: o que o Electron faz com cada erro continua igual.
+process.on('uncaughtExceptionMonitor', (e) => book.add('error', 'App', e?.message || String(e), e?.stack));
+process.on('unhandledRejection', (e) => log.error('App', (e as Error)?.message || String(e), (e as Error)?.stack));
+process.on('warning', (w) => book.add('warn', 'App', w.message, w.stack));
 app.on('window-all-closed', () => app.quit());
 let disposed = false;
 app.on('before-quit', (e) => {

@@ -1,5 +1,6 @@
 import { computed, DestroyRef, effect, inject, Injectable, linkedSignal, signal, untracked } from '@angular/core';
 import { CATEGORIES, MARKET_METRICS, marketSource, SENSORS, sensorDef } from '@shared/catalog';
+import { placeBehind, stepItems } from '@shared/order';
 import { addElement, backgroundOf, moveElements, readTheme, removeElements, replaceBackground, setLocked, setProp, setVisible, type NewElement, type ThemeElement, type ThemeModel } from '@shared/theme';
 import { yamlDelete, yamlSet, yamlSetMany } from '@shared/yaml-edit';
 import { AppState } from '../../core/app-state';
@@ -172,6 +173,8 @@ export class EditorStore {
   display(key: string, value: unknown): void { this.commit(yamlSet(this.text(), ['display', key], value), `display:${key}`); }
   visible(els: ThemeElement[], on: boolean): void { this.commit(setVisible(this.text(), els, on)); }
   remove(): void { const e = this.free(); if (e.length) { this.commit(removeElements(this.text(), e)); this.selection.set([]); } }
+  /** Um passo na lista, ou até a ponta: para trás (-1) ou para a frente (1) dos outros itens. */
+  order(dir: -1 | 1, far = false): void { this.commit(stepItems(this.text(), this.selection(), dir, far), 'ordem'); }
   add(list: NewElement[], start = this.text()): void {
     const ids: string[] = [];
     let text = start;
@@ -198,7 +201,8 @@ export class EditorStore {
   async useBackground(png: Uint8Array): Promise<void> {
     const file = await this.state.attempt(() => invoke('themes:writeAsset', this.name(), 'fundo.png', png));
     if (!file) return;
-    this.commit(replaceBackground(this.clearAnimated(this.text()), file));
+    const had = backgroundOf(this.model()), t = replaceBackground(this.clearAnimated(this.text()), file);
+    this.commit(had ? t : placeBehind(t, 'static_images/BACKGROUND'));
     await this.refreshFiles();
   }
   async backgroundMotion(kind: 'gif' | 'video'): Promise<void> {
@@ -206,10 +210,10 @@ export class EditorStore {
     if (!file) return;
     const t = yamlSet(this.text(), ANIMATED, { NAME: 'Fundo animado', TYPE: kind === 'gif' ? 'GIF' : 'VIDEO', PATH: file, X: 0, Y: 0, WIDTH: m.width, HEIGHT: m.height, FIT: 'cover', LAYER: 'back' });
     // Sem isto, cada texto apagaria um retângulo do fundo em movimento.
-    this.commit(yamlSet(t, ['display', 'TRANSPARENT_ITEMS'], true));
+    this.commit(placeBehind(yamlSet(t, ['display', 'TRANSPARENT_ITEMS'], true), ANIMATED.join('/')));
   }
   removeMotion(): void { this.commit(this.clearAnimated(this.text())); }
-  private clearAnimated(text: string): string { return this.animated() ? yamlDelete(yamlDelete(text, ANIMATED), ['display', 'TRANSPARENT_ITEMS']) : text; }
+  private clearAnimated(text: string): string { const e = this.animated(); return e ? yamlDelete(removeElements(text, [e]), ['display', 'TRANSPARENT_ITEMS']) : text; }
   resizeScreen(size: string, orientation: string): void {
     const old = this.model(), next = readTheme(yamlSet(yamlSet(this.text(), ['display', 'DISPLAY_SIZE'], size), ['display', 'DISPLAY_ORIENTATION'], orientation));
     const bg = backgroundOf(old), full = old.elements.filter((e) => (e.type === 'IMAGE' && e.props['PATH'] === bg && !e.extra) || e === this.animated());

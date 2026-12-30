@@ -1,6 +1,7 @@
 import { parseMarket, sensorDef } from '@shared/catalog';
+import { hasEffects } from '@shared/effects';
 import { colorAt } from '@shared/steps';
-import { readTheme, type ThemeElement, type ThemeModel } from '@shared/theme';
+import { backgroundOf, readTheme, type ThemeElement, type ThemeModel } from '@shared/theme';
 import type { SensorSnapshot } from '@shared/types';
 import { AssetStore, fontFamily, fontsPending } from './assets';
 import { css, drawBar, drawLine, drawNoCover, drawPicture, drawRadial, drawShape, drawText, num, type Box, type Ctx, type Scene } from './draw';
@@ -141,8 +142,10 @@ export class ThemeRenderer {
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, m.width, m.height);
     this.boxes.clear();
+    // O brilho e a sombra passam da caixa do item: o recorte de fundo do vizinho não pode cortá-los.
+    const effects = m.data['display']?.['EFFECTS'] !== false, spill = effects && m.elements.some((e) => e.visible && hasEffects(e.props));
     const scene: Scene = {
-      ctx, width: m.width, height: m.height, transparent: m.data['display']?.['TRANSPARENT_ITEMS'] === true,
+      ctx, width: m.width, height: m.height, transparent: m.data['display']?.['TRANSPARENT_ITEMS'] === true, under: m.ordered || spill ? backgroundOf(m) : null, effects,
       font: (path) => { const f = fontFamily(path, () => { this.dirty = true; }); if (f.error) problems.add(`Fonte não encontrada: ${path}`); return f.family; },
       image: (file) => { const i = this.assets.image(file); if (i.error) problems.add(`Imagem não encontrada: ${file}`); return i.value; },
     };

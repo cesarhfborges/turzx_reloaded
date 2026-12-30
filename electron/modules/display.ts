@@ -4,6 +4,7 @@ import type { DisplayStatus, Frame } from '../../shared/types.ts';
 import { screenSize } from '../../shared/catalog.ts';
 import { readTheme } from '../../shared/theme.ts';
 import type { AppContext, AppModule } from '../core/context.ts';
+import { log } from '../core/log.ts';
 import { blank, paste, type Bitmap } from '../drivers/bitmap.ts';
 import { LcdDriver, Orientation, type Host, type Link, type Rgb } from '../drivers/driver.ts';
 import { RevA, RevB, RevD, WeAct } from '../drivers/serial-drivers.ts';
@@ -81,13 +82,20 @@ class DisplayManager {
   private readonly ctx: AppContext;
   constructor(ctx: AppContext) { this.ctx = ctx; }
 
-  private set(p: Partial<DisplayStatus>) { this.status = { ...this.status, ...p }; this.ctx.emit('display:changed', this.status); return this.status; }
+  private set(p: Partial<DisplayStatus>) {
+    const { state, message } = this.status;
+    this.status = { ...this.status, ...p }; this.ctx.emit('display:changed', this.status);
+    // Cada quadro enviado também passa por aqui: só mudança de situação vira registro.
+    if (this.status.state !== state) log[this.status.state === 'error' ? 'error' : 'info']('Display', this.status.message);
+    else if (this.status.message !== message) log.debug('Display', this.status.message);
+    return this.status;
+  }
   /** Uma operação por vez: nada pode entrar no meio do envio de uma imagem. */
   private queue<T>(fn: () => Promise<T>): Promise<T> { const p = this.chain.then(fn, fn); this.chain = p.catch(() => undefined); return p; }
 
   private readonly host: Host = {
     sleep,
-    log: (m) => { console.info('display:', m); },
+    log: (m) => { log.info('Display', m); },
     ports: async () => {
       const { SerialPort } = await import('serialport');
       return (await SerialPort.list()).map((p) => ({ path: p.path, serial: p.serialNumber, vid: parseInt(p.vendorId ?? '', 16), pid: parseInt(p.productId ?? '', 16) }));

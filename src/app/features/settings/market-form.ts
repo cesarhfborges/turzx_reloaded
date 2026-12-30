@@ -1,3 +1,4 @@
+import { CdkDrag, CdkDragHandle, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Button } from 'primeng/button';
@@ -60,14 +61,14 @@ export class MarketSearch {
 @Component({
   selector: 'app-market-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Button, MarketSearch],
+  imports: [Button, CdkDrag, CdkDragHandle, CdkDropList, MarketSearch],
   template: `
     <h2>Criptomoedas e ações</h2>
     <p class="muted intro">Escolha o que quer acompanhar. Depois, no editor, cada ativo aparece como origem de dados para texto, barra, medidor ou gráfico.</p>
     <app-market-search (picked)="add($event)" />
-    <div class="list">
+    <div class="list" cdkDropList cdkDropListLockAxis="y" (cdkDropListDropped)="order($event.previousIndex, $event.currentIndex)">
       @for (r of rows(); track r.key) {
-        <div class="asset"><b>{{ r.asset.ticker }}</b><span class="grow ellipsis muted">{{ r.asset.name }}</span><span>{{ r.price ?? 'consultando…' }}</span>
+        <div class="asset" cdkDrag><button type="button" class="grab" cdkDragHandle title="Arraste para ordenar (ou Alt + ↑ ↓)" [attr.aria-label]="'Mudar a posição de ' + r.asset.ticker" (keydown.alt.arrowup)="$event.preventDefault(); order($index, $index - 1)" (keydown.alt.arrowdown)="$event.preventDefault(); order($index, $index + 1)"><i class="pi pi-bars"></i></button><b>{{ r.asset.ticker }}</b><span class="grow ellipsis muted">{{ r.asset.name }}</span><span>{{ r.price ?? 'consultando…' }}</span>
           <span class="chg" [class.up]="r.dir > 0" [class.bad]="r.dir < 0">{{ r.change }}</span>
           <p-button icon="pi pi-trash" severity="secondary" [text]="true" [ariaLabel]="'Remover ' + r.asset.ticker" (onClick)="drop(r.asset)" /></div>
       } @empty { <p class="muted">Nenhum ativo ainda. Busque um acima.</p> }
@@ -91,6 +92,12 @@ export class MarketForm {
   protected add(a: MarketAsset): void {
     const list = this.state.settings().market;
     if (!list.some((x) => sameAsset(x, a))) void this.state.saveSettings({ market: [...list, a] });
+  }
+  protected order(from: number, to: number): void {
+    const market = [...this.state.settings().market];
+    if (from === to || !market[from] || !market[to]) return;
+    moveItemInArray(market, from, to);
+    void this.state.saveSettings({ market });
   }
   protected drop(a: MarketAsset): void { void this.state.saveSettings({ market: this.state.settings().market.filter((x) => !sameAsset(x, a)) }); }
 }

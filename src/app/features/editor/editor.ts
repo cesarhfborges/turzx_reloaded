@@ -42,7 +42,7 @@ const ARROWS: Record<string, [number, number]> = { ArrowUp: [0, -1], ArrowDown: 
       @if (st.dirty()) { <p-button label="Descartar" icon="pi pi-times" severity="secondary" [outlined]="true" title="Voltar para a versão salva" (onClick)="discard()" /> }
       <p-button [label]="st.dirty() ? 'Salvar' : 'Salvo'" icon="pi pi-save" [disabled]="!st.dirty()" [loading]="st.saving()" (onClick)="st.save()" />
     </div>
-    @if (st.parsed().error; as e) { @if (st.name()) { <p class="alert" role="alert"><i class="pi pi-exclamation-triangle"></i> Linha {{ st.parsed().line }}: {{ e }} A prévia mostra a última versão sem erro.</p> } }
+    @if (st.parsed().error; as e) { @if (st.name()) { <p class="alert" role="alert"><i class="pi pi-exclamation-triangle"></i> <span class="copy">Linha {{ st.parsed().line }}: {{ e }}</span> A prévia mostra a última versão sem erro.</p> } }
     @else if (st.problems().length) { <p class="alert soft ellipsis" [title]="st.problems().join('\\n')"><i class="pi pi-info-circle"></i> {{ st.problems().join(' · ') }}</p> }
     <div class="body" [style.grid-template-columns]="columns()">
       @if (view() !== 'code') {
@@ -132,6 +132,7 @@ export class Editor {
     if (!typing && ctrl && k === 'y') return run(() => this.st.redo());
     if (typing || code || t.closest('[role="listbox"], [role="combobox"], [role="dialog"], .p-select-overlay, .p-selectbutton')) return;
     const way = ARROWS[e.key];
+    if (way?.[1] && e.altKey && this.st.selected().length) return run(() => this.st.order(way[1] < 0 ? -1 : 1));
     if (way && this.st.selected().length) return run(() => this.st.move(way[0] * (e.shiftKey ? 10 : 1), way[1] * (e.shiftKey ? 10 : 1)));
     if (e.key === 'Delete' || e.key === 'Backspace') return run(() => this.st.remove());
     if (ctrl && k === 'd') return run(() => this.st.duplicate());

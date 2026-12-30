@@ -1,3 +1,4 @@
+import { CdkDrag, CdkDragHandle, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ConfirmationService } from 'primeng/api';
@@ -15,7 +16,7 @@ import { readSensor } from '../../engine/format';
 @Component({
   selector: 'app-sensors-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Button, FormsModule, InputNumber, InputText, Tag],
+  imports: [Button, CdkDrag, CdkDragHandle, CdkDropList, FormsModule, InputNumber, InputText, Tag],
   template: `
     <div class="head"><h2>Bibliotecas e permissões</h2>
       @if (missing().length > 1) { <p-button size="small" label="Instalar tudo que falta" icon="pi pi-download" [loading]="!!busy()" (onClick)="ask(missing())" /> }
@@ -29,7 +30,7 @@ import { readSensor } from '../../engine/format';
         @else { <p-tag severity="secondary" value="Instalação manual" /> }
       </div>
     } @empty { <p class="muted">Verificando…</p> }
-    @if (log()) { <pre class="log scroll" aria-live="polite">{{ log() }}</pre> }
+    @if (log()) { <pre class="log scroll copy" aria-live="polite">{{ log() }}</pre> }
 
     <h2 class="gap">O que está sendo lido agora</h2>
     <div class="live">
@@ -38,8 +39,10 @@ import { readSensor } from '../../engine/format';
 
     <h2 class="gap">Sensores personalizados</h2>
     <p class="muted">Qualquer comando do computador pode virar um dado na tela. A primeira linha do resultado é mostrada, e o número dela alimenta barras e gráficos.</p>
-    @for (c of custom(); track $index; let i = $index) {
-      <div class="custom">
+    <div cdkDropList cdkDropListLockAxis="y" (cdkDropListDropped)="order($event.previousIndex, $event.currentIndex)">
+    @for (c of custom(); track c.id; let i = $index) {
+      <div class="custom" cdkDrag>
+        <button type="button" class="grab" cdkDragHandle title="Arraste para ordenar (ou Alt + ↑ ↓)" [attr.aria-label]="'Mudar a posição de ' + (c.label || 'sensor')" (keydown.alt.arrowup)="$event.preventDefault(); order(i, i - 1)" (keydown.alt.arrowdown)="$event.preventDefault(); order(i, i + 1)"><i class="pi pi-bars"></i></button>
         <input pInputText placeholder="Nome" aria-label="Nome do sensor" [ngModel]="c.label" (ngModelChange)="edit(i, { label: $event })" />
         <input pInputText class="grow mono" placeholder="Comando, ex.: cat /proc/loadavg" aria-label="Comando" [ngModel]="c.command" (ngModelChange)="edit(i, { command: $event })" />
         <input pInputText class="unit" placeholder="Unid." aria-label="Unidade" [ngModel]="c.unit" (ngModelChange)="edit(i, { unit: $event })" />
@@ -47,6 +50,7 @@ import { readSensor } from '../../engine/format';
         <p-button icon="pi pi-trash" severity="secondary" [text]="true" ariaLabel="Remover sensor" (onClick)="drop(i)" />
       </div>
     }
+    </div>
     <div class="row"><p-button size="small" severity="secondary" icon="pi pi-plus" label="Adicionar sensor" (onClick)="add()" />
       @if (customChanged()) { <p-button size="small" label="Salvar sensores" (onClick)="saveCustom()" /> }</div>
   `,
@@ -102,6 +106,12 @@ export class SensorsForm {
   }
   protected add(): void { this.custom.update((c) => [...c, { id: `S${Date.now().toString(36)}`, label: '', command: '', interval: 5, unit: '', min: 0, max: 100 }]); }
   protected edit(i: number, p: Partial<CustomSensor>): void { this.custom.update((c) => c.map((x, k) => (k === i ? { ...x, ...p } : x))); }
+  protected order(from: number, to: number): void {
+    const list = [...this.custom()];
+    if (from === to || !list[from] || !list[to]) return;
+    moveItemInArray(list, from, to);
+    this.custom.set(list);
+  }
   protected drop(i: number): void { this.custom.update((c) => c.filter((_, k) => k !== i)); }
   protected async saveCustom(): Promise<void> { await this.state.saveSettings({ customSensors: this.custom().filter((c) => c.label && c.command) }); this.custom.set(this.state.settings().customSensors); }
 }

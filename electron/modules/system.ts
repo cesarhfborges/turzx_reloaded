@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { app, dialog, nativeTheme, shell } from 'electron';
 import type { AppModule } from '../core/context.ts';
+import { log } from '../core/log.ts';
 import { fans, isCpuFan } from './linux-sensors.ts';
 import { interfaceNames } from './sensors.ts';
 
@@ -16,6 +17,7 @@ export const systemModule: AppModule = {
     ctx.handle('config:get', () => ctx.config.get());
     ctx.handle('config:save', (patch) => {
       const c = ctx.config.save(patch);
+      log.info('Configurações', 'Configurações do display e do monitor salvas');
       ctx.emit('config:changed', c);
       ctx.bus.emit('config:changed');
       return c;
@@ -23,6 +25,7 @@ export const systemModule: AppModule = {
     // O programa original também relê o config.yaml quando ele muda por fora.
     timer = setInterval(() => {
       if (!ctx.config.changedOutside()) return;
+      log.info('Configurações', 'O config.yaml mudou por fora do app e foi relido');
       ctx.emit('config:changed', ctx.config.get());
       ctx.bus.emit('config:changed');
     }, 1000);
@@ -32,6 +35,7 @@ export const systemModule: AppModule = {
       if (patch.resDir && !existsSync(join(patch.resDir, 'themes'))) throw new Error('A pasta escolhida não tem uma subpasta "themes".');
       const before = ctx.settings.get().resDir;
       const s = ctx.settings.save(patch);
+      log.debug('Configurações', `Preferências salvas: ${Object.keys(patch).join(', ')}`);
       applyLook();
       if (s.resDir !== before) { ctx.bus.emit('resdir:changed'); ctx.emit('themes:changed', ''); }
       ctx.emit('settings:changed', s);

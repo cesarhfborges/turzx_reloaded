@@ -1,4 +1,5 @@
 /** Desenho dos itens. As contas seguem o original, que usa a biblioteca Pillow; ver MECHANICS.md. */
+import { effectsOf, NO_EFFECTS, textReach, type Effects, type Glow } from '@shared/effects';
 import { fixed } from '@shared/pynum';
 import type { Props } from '@shared/theme';
 import { wrapText } from './wrap.ts';
@@ -15,6 +16,10 @@ export interface Scene {
   image(file: string): ImageBitmap | null;
   /** Fundo dos itens some e eles são desenhados por cima do que já existe. */
   transparent: boolean;
+  /** Em telas com ordem própria ou com efeitos, a imagem do fundo. O recorte dela atrás de cada item esconderia o que estiver no meio. */
+  under?: string | null;
+  /** false: a tela está com os efeitos visuais desligados. */
+  effects?: boolean;
 }
 export const num = (v: unknown, d: number): number => { const n = Number(v ?? d); return Number.isFinite(n) ? n : d; };
 export function css(c: unknown, d = '0, 0, 0'): string {
@@ -30,6 +35,7 @@ const list = (v: unknown, n: number): number[] => {
 /** Repõe o fundo do pedaço que será desenhado: recorte da imagem de fundo ou cor lisa. */
 function backdrop(s: Scene, p: Props, b: Box, fallback: string): void {
   if (p['TRANSPARENT'] ?? s.transparent) return;
+  if (s.under && p['BACKGROUND_IMAGE'] === s.under) return;
   const { ctx } = s;
   if (p['BACKGROUND_IMAGE']) {
     const img = s.image(String(p['BACKGROUND_IMAGE']));
@@ -41,6 +47,40 @@ function backdrop(s: Scene, p: Props, b: Box, fallback: string): void {
     ctx.fillStyle = css(p['BACKGROUND_COLOR'], fallback);
     ctx.fillRect(b.x, b.y, b.w, b.h);
   }
+}
+const effects = (s: Scene, p: Props): Effects => (s.effects === false ? NO_EFFECTS : effectsOf(p));
+type Style = string | CanvasGradient;
+const mix = (a: string, b: string, amount: number) => `color-mix(in srgb, ${b} ${Math.round(amount * 100)}%, ${a})`;
+/** Brilho: o próprio desenho desfocado por baixo dele, com as mesmas cores. Acima da metade, uma segunda camada reforça. */
+function halo(ctx: Ctx, g: Glow | null, b: Box, style: Style, draw: (style: Style) => void): void {
+  if (!g) return;
+  const pad = Math.ceil(g.size * 1.3) + 2, color = g.color === null ? style : css(g.color);
+  ctx.save();
+  // Desfocar só o pedaço que interessa.
+  ctx.beginPath(); ctx.rect(b.x - pad, b.y - pad, b.w + pad * 2, b.h + pad * 2); ctx.clip();
+  ctx.filter = `blur(${g.size / 2.5}px)`;
+  for (const a of [Math.min(1, g.amount * 2), g.amount * 2 - 1]) if (a > 0) { ctx.globalAlpha = a; draw(color); }
+  ctx.restore();
+}
+/** Letras com sombra e contorno, sempre por baixo do preenchimento para não afinar o texto. */
+function lettering(ctx: Ctx, fx: Effects, color: string, draw: (stroke: boolean) => void): void {
+  ctx.save();
+  if (fx.outline) { ctx.lineWidth = fx.outline.width * 2; ctx.lineJoin = 'round'; ctx.strokeStyle = css(fx.outline.color); }
+  if (fx.shadow) {
+    // As letras são postas longe da tela e só a sombra delas cai no lugar.
+    const far = 10000;
+    ctx.save();
+    ctx.globalAlpha = fx.shadow.amount;
+    ctx.shadowColor = css(fx.shadow.color); ctx.shadowBlur = fx.shadow.blur; ctx.shadowOffsetX = far + fx.shadow.x; ctx.shadowOffsetY = fx.shadow.y;
+    ctx.fillStyle = '#000';
+    ctx.translate(-far, 0);
+    draw(!!fx.outline);
+    ctx.restore();
+  }
+  if (fx.outline) draw(true);
+  ctx.fillStyle = color;
+  draw(false);
+  ctx.restore();
 }
 interface Ink { left: number; right: number; top: number; bottom: number; advance: number; asc: number; desc: number }
 function ink(ctx: Ctx, text: string): Ink {
@@ -116,13 +156,13 @@ export function drawText(s: Scene, p: Props, text: string, color?: string, cell?
   }
   // Com largura definida, a área reservada é a medida do item.
   if (!fixed) box.ink = seen;
+  const fx = effects(s, p), reach = textReach(fx);
   ctx.save();
-  if (!(p['TRANSPARENT'] ?? s.transparent)) { ctx.beginPath(); ctx.rect(box.x, box.y, box.w, box.h); ctx.clip(); }
+  if (!(p['TRANSPARENT'] ?? s.transparent)) { ctx.beginPath(); ctx.rect(box.x - reach, box.y - reach, box.w + reach * 2, box.h + reach * 2); ctx.clip(); }
   // Com casas decimais (que o original não tem) a caixa cresce: a parte vazia dela não pode apagar o vizinho.
   const from = cell && letters && p['DECIMALS'] !== undefined ? Math.max(box.x, letters.x) : box.x;
   backdrop(s, p, { ...box, x: from, w: box.x + box.w - from }, '255, 255, 255');
-  ctx.fillStyle = color ?? css(p['FONT_COLOR']);
-  lines.forEach((l, i) => ctx.fillText(l.t, Math.round(at[i]), Math.round(base + i * lineHeight)));
+  lettering(ctx, fx, color ?? css(p['FONT_COLOR']), (stroke) => put.forEach((l) => (stroke ? ctx.strokeText(l.t, l.x, l.y) : ctx.fillText(l.t, l.x, l.y))));
   ctx.restore();
   return box;
 }
@@ -136,18 +176,26 @@ export function drawBar(s: Scene, p: Props, raw: number, color?: string): Box {
   const min = num(p['MIN_VALUE'], 0), max = num(p['MAX_VALUE'], 100);
   const k = max > min ? (Math.min(max, Math.max(min, raw)) - min) / (max - min) : 0;
   backdrop(s, p, b, '255, 255, 255');
-  ctx.fillStyle = color ?? css(p['BAR_COLOR']);
+  const fx = effects(s, p), base = color ?? css(p['BAR_COLOR']);
   const wide = b.w > b.h, reverse = p['REVERSE_DIRECTION'] === true;
   const size = wide ? b.w : b.h;
   // O original desenha do ponto 0 até o "preenchido", os dois inclusos: sobra sempre pelo menos 1 ponto.
   const fill = Math.max(0, k * size - 1);
-  if (wide) {
-    const from = reverse ? Math.trunc(b.w - 1 - fill) : 0, to = reverse ? b.w - 1 : Math.trunc(fill);
-    ctx.fillRect(b.x + from, b.y, to - from + 1, b.h);
-  } else {
-    const from = reverse ? 0 : Math.trunc(b.h - 1 - fill), to = reverse ? Math.trunc(fill) : b.h - 1;
-    ctx.fillRect(b.x, b.y + from, b.w, to - from + 1);
+  const from = wide === reverse ? Math.trunc(size - 1 - fill) : 0, to = wide === reverse ? size - 1 : Math.trunc(fill);
+  const full: Box = wide ? { x: b.x + from, y: b.y, w: to - from + 1, h: b.h } : { x: b.x, y: b.y + from, w: b.w, h: to - from + 1 };
+  let style: Style = base;
+  if (fx.gradient) {
+    const g = fx.gradient, area = g.fill ? full : b, end = mix(base, css(g.color), g.amount);
+    // Ao longo, começa sempre no zero da barra; de lado a lado, em cima ou na esquerda.
+    const line = wide === g.across ? [0, 0, 0, 1] : [0, 0, 1, 0], flip = !g.across && wide === reverse;
+    const [x0, y0, x1, y1] = flip ? [line[2], line[3], 0, 0] : line;
+    style = ctx.createLinearGradient(area.x + x0 * area.w, area.y + y0 * area.h, area.x + x1 * area.w, area.y + y1 * area.h);
+    style.addColorStop(0, base); style.addColorStop(1, end);
   }
+  const paint = (c: Style) => { ctx.fillStyle = c; ctx.fillRect(full.x, full.y, full.w, full.h); };
+  halo(ctx, fx.glow, full, style, paint);
+  paint(style);
+  ctx.fillStyle = base;
   if (p['BAR_OUTLINE']) outline(ctx, b.x, b.y, b.w, b.h);
   return b;
 }
@@ -166,19 +214,20 @@ export function drawRadial(s: Scene, p: Props, raw: number, text: string, colors
   const [bx, by, bx2, by2] = list(p['CUSTOM_BBOX'], 4), custom = !!(bx || by || bx2 || by2);
   const full: Box = { x: xc - radius, y: yc - radius, w: 2 * radius, h: 2 * radius };
   const box = custom ? { x: full.x + bx, y: full.y + by, w: bx2 - bx, h: by2 - by } : full;
-  ctx.save();
-  ctx.beginPath(); ctx.rect(box.x, box.y, box.w, box.h); ctx.clip();
+  const fx = effects(s, p);
+  const inside = () => { ctx.save(); ctx.beginPath(); ctx.rect(box.x, box.y, box.w, box.h); ctx.clip(); };
+  inside();
   backdrop(s, p, box, '0, 0, 0');
 
   const bar = colors.bar ?? css(p['BAR_COLOR']), track = css(p['BAR_BACKGROUND_COLOR']);
-  const arc = (from: number, to: number, color: string) => {
+  const arc = (from: number, to: number, color: Style) => {
     if (to <= from) return;
     ctx.beginPath();
     ctx.arc(xc, yc, radius - thick / 2, (from * Math.PI) / 180, (Math.min(to, from + 360) * Math.PI) / 180);
     ctx.strokeStyle = color; ctx.lineWidth = thick; ctx.lineCap = 'butt';
     ctx.stroke();
   };
-  const cap = (angle: number, color: string) => {
+  const cap = (angle: number, color: Style) => {
     // A bolinha do original tem centro em ponto inteiro e é 2 pontos mais baixa do que larga.
     const t = (angle * Math.PI) / 180, at = (v: number) => Math.floor(v * (radius - thick / 2) + radius + 0.5);
     ctx.beginPath();
@@ -188,19 +237,46 @@ export function drawRadial(s: Scene, p: Props, raw: number, text: string, colors
   };
   const span = clockwise ? (e < a ? 360 - a + e : e - a) : e < a ? a - e : 360 - e + a;
   const dir = clockwise ? 1 : -1;
-  const piece = (from: number, to: number, color: string) => (clockwise ? arc(a + from, a + to, color) : arc(a - to, a - from, color));
-  if (p['DRAW_BAR_BACKGROUND']) piece(0, span, track);
-  if (p['BAR_DECORATION'] === 'Ellipse') { cap(e, track); cap(a, bar); cap(a + dir * pct * span, bar); }
-  if (sep === 0) piece(0, pct * span, bar);
-  else {
-    const step = span / steps, whole = Math.trunc((a + dir * pct * span - a) / (dir * step));
-    for (let i = 0; i < whole; i++) piece(i * step, (i + 1) * step - sep, bar);
-    piece(whole * step, pct * span, bar);
+  const piece = (from: number, to: number, color: Style) => (clockwise ? arc(a + from, a + to, color) : arc(a - to, a - from, color));
+  let style: Style = bar, tip: Style = bar;
+  if (fx.gradient) {
+    const g = fx.gradient, end = mix(bar, css(g.color), g.amount), long = Math.min(360, g.fill ? pct * span : span);
+    if (g.across) {
+      style = tip = ctx.createRadialGradient(xc, yc, Math.max(0, radius - thick), xc, yc, radius);
+      style.addColorStop(0, bar); style.addColorStop(1, end);
+    } else if (long > 0) {
+      const share = long / 360, first = clockwise ? bar : end, last = clockwise ? end : bar;
+      style = ctx.createConicGradient(((clockwise ? a : a - long) * Math.PI) / 180, xc, yc);
+      style.addColorStop(0, first); style.addColorStop(share, last);
+      // A virada de volta à primeira cor fica escondida no meio do trecho sem barra.
+      if (share < 1) { style.addColorStop((1 + share) / 2, last); style.addColorStop((1 + share) / 2, first); style.addColorStop(1, first); }
+      tip = mix(bar, css(g.color), g.amount * (g.fill ? 1 : pct));
+    }
   }
+  const round = p['BAR_DECORATION'] === 'Ellipse';
+  const value = (c: Style, start: Style, stop: Style) => {
+    if (round) { cap(a, start); cap(a + dir * pct * span, stop); }
+    if (sep === 0) piece(0, pct * span, c);
+    else {
+      const step = span / steps, whole = Math.trunc((a + dir * pct * span - a) / (dir * step));
+      for (let i = 0; i < whole; i++) piece(i * step, (i + 1) * step - sep, c);
+      piece(whole * step, pct * span, c);
+    }
+  };
+  if (fx.glow) {
+    // O brilho passa da caixa do medidor.
+    ctx.restore();
+    const own = fx.glow.color === null;
+    halo(ctx, fx.glow, full, style, (c) => value(c, own ? (fx.gradient?.across ? style : bar) : c, own ? tip : c));
+    inside();
+  }
+  if (p['DRAW_BAR_BACKGROUND']) piece(0, span, track);
+  if (round) cap(e, track);
+  value(style, fx.gradient?.across ? style : bar, tip);
   if (text && setFont(s, String(p['FONT'] ?? 'roboto-mono/RobotoMono-Regular.ttf'), num(p['FONT_SIZE'], 10))) {
     const [ox, oy] = list(p['TEXT_OFFSET'], 2), m = ink(ctx, text);
-    ctx.fillStyle = colors.text ?? css(p['FONT_COLOR']);
-    ctx.fillText(text, Math.round(xc - (m.right - m.left) / 2 + ox), Math.round(yc - m.top - (m.bottom - m.top) / 2 + oy));
+    const x = Math.round(xc - (m.right - m.left) / 2 + ox), y = Math.round(yc - m.top - (m.bottom - m.top) / 2 + oy);
+    lettering(ctx, fx, colors.text ?? css(p['FONT_COLOR']), (stroke) => (stroke ? ctx.strokeText(text, x, y) : ctx.fillText(text, x, y)));
   }
   ctx.restore();
   return box;
@@ -216,18 +292,29 @@ export function drawLine(s: Scene, p: Props, values: number[], o: { color?: stri
     if (o.fit) { const pad = (hi - lo) * 0.08 || Math.abs(hi) * 0.01 || 1; min = lo - pad; max = hi + pad; }
     else if (lo !== max && hi !== min) { min = Math.max(lo - 5, min); max = Math.min(hi + 5, max); }
   }
-  ctx.save();
-  ctx.beginPath(); ctx.rect(b.x, b.y, b.w, b.h); ctx.clip();
+  const inside = () => { ctx.save(); ctx.beginPath(); ctx.rect(b.x, b.y, b.w, b.h); ctx.clip(); };
+  inside();
   backdrop(s, p, b, '0, 0, 0');
   const line = o.color ?? css(p['LINE_COLOR']), step = b.w / Math.max(1, values.length), k = max !== min ? b.h / (max - min) : 0;
   // Os pontos válidos começam sempre na esquerda, mesmo quando ainda faltam leituras.
-  ctx.beginPath();
+  const path = new Path2D();
   good.forEach((v, i) => {
     const x = b.x + i * step, y = b.y + b.h - (Math.min(max, Math.max(min, v)) - min) * k;
-    if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+    if (i) path.lineTo(x, y); else path.moveTo(x, y);
   });
-  ctx.strokeStyle = line; ctx.lineWidth = num(p['LINE_WIDTH'], 2); ctx.lineJoin = 'round';
-  if (good.length > 1) ctx.stroke();
+  const fx = effects(s, p);
+  let style: Style = line;
+  if (fx.gradient) {
+    const g = fx.gradient;
+    style = g.across ? ctx.createLinearGradient(0, b.y + b.h, 0, b.y) : ctx.createLinearGradient(b.x, 0, b.x + (g.fill ? Math.max(1, (good.length - 1) * step) : b.w), 0);
+    style.addColorStop(0, line); style.addColorStop(1, mix(line, css(g.color), g.amount));
+  }
+  const trace = (c: Style) => { ctx.lineWidth = num(p['LINE_WIDTH'], 2); ctx.lineJoin = 'round'; ctx.strokeStyle = c; ctx.stroke(path); };
+  if (good.length > 1) {
+    // O brilho passa da caixa do gráfico.
+    if (fx.glow) { ctx.restore(); halo(ctx, fx.glow, b, style, trace); inside(); }
+    trace(style);
+  }
   if (p['AXIS']) {
     const axis = p['AXIS_COLOR'] === undefined ? line : css(p['AXIS_COLOR']);
     ctx.fillStyle = axis;

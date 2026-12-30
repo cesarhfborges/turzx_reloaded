@@ -1,4 +1,5 @@
 /** Tipos comuns à janela (Angular) e ao processo principal (Electron). */
+import type { LogEntry } from './logs.ts';
 import type { Access, Multimedia, MusicState, Notice } from './multimedia.ts';
 
 export type SensorValue = number | string | number[] | null;
@@ -121,6 +122,10 @@ export interface IpcApi {
   'music:command': (what: 'toggle' | 'next' | 'previous' | 'seek' | 'player', value?: number | string) => void;
   'music:volume': (percent: number | 'mute') => void;
   'notices:state': () => { access: Access; recent: Notice[] };
+  'logs:list': () => LogEntry[];
+  'logs:clear': () => void;
+  /** Pergunta onde salvar e devolve o nome do arquivo. */
+  'logs:save': () => string | null;
   'window:settings': () => void;
   /** A janela avisa se tem mudanças não salvas. */
   'window:unsaved': (on: boolean) => void;
@@ -137,6 +142,9 @@ export interface IpcEvents {
   'notices:access': Access;
   notice: Notice;
   'hwlibs:log': string;
+  /** Registros novos, ou antigos que se repetiram. */
+  'logs:added': LogEntry[];
+  'logs:cleared': null;
   'menu:command': string;
   'window:closing': null;
 }

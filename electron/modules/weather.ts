@@ -2,6 +2,7 @@ import { fixed } from '../../shared/pynum.ts';
 import type { ConfigData, SensorSnapshot } from '../../shared/types.ts';
 import { isSamplePlace, providerOf, weatherMinutes } from '../../shared/weather.ts';
 import type { AppModule } from '../core/context.ts';
+import { log } from '../core/log.ts';
 import { SOURCES, WeatherError, type WeatherNow } from './weather-providers.ts';
 
 type Config = ConfigData['config'];
@@ -41,11 +42,12 @@ export const weatherModule: AppModule = {
       if (!p.needsKey && isSamplePlace(c)) { say('Escolha a cidade do clima'); return; }
       try {
         const w = await SOURCES[p.id].now(c);
-        if (stamp === now) { filled = true; ctx.bus.emit('sensors:publish', weatherSnapshot(c, w)); }
+        if (stamp === now) { filled = true; log.info('Clima', `Clima atualizado (${p.name.split(' (')[0]})`); ctx.bus.emit('sensors:publish', weatherSnapshot(c, w)); }
       } catch (e) {
         if (stamp !== now) return;
         // Falha passageira não deixa a tela parada até a próxima hora marcada.
         if (!(p.needsKey && !c.WEATHER_API_KEY)) wait = 5 * 60_000;
+        log.warn('Clima', reason(e), e instanceof WeatherError ? '' : String((e as Error)?.stack ?? e));
         say(reason(e));
       }
     };

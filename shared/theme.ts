@@ -1,7 +1,8 @@
 /**
  * Leitura e edição de telas (temas).
  * Uma tela é um theme.yaml comum. O que o formato clássico não comporta (GIF, vídeo, formas, um segundo gráfico
- * do mesmo dado, grupos com nome) fica nas seções extras `items:` e `groups:`, que o programa original ignora.
+ * do mesmo dado, grupos com nome, ordem de desenho) fica nas seções extras `items:`, `groups:` e `order:`, que o
+ * programa original ignora. A ordem dos itens no modelo é a ordem do desenho: o primeiro fica atrás de todos.
  */
 import { CATEGORIES, DATA_TYPES, SLOTS, screenSize, sensorDef, type ItemType } from './catalog.ts';
 import { fitUnits } from './units.ts';
@@ -11,6 +12,8 @@ export type Props = Record<string, any>;
 export interface ThemeElement {
   id: string; path: YamlPath; type: ItemType; sensor: string; label: string; visible: boolean;
   interval: number; intervalPath: YamlPath | null; props: Props; extra: boolean; back: boolean; group: string;
+  /** O grupo em que o item cai quando ninguém o põe em outro. */
+  home: string;
   /** Travado no editor: não anda, não muda de tamanho e não é excluído. Fica no tema como LOCKED, que o original ignora. */
   locked: boolean;
 }
@@ -18,6 +21,8 @@ export interface ThemeGroup { id: string; name: string; icon: string; custom: bo
 export interface ThemeModel {
   ok: boolean; error: string | null; line: number; data: any; width: number; height: number; size: string;
   orientation: 'portrait' | 'landscape'; led: string; author: string; elements: ThemeElement[]; groups: ThemeGroup[];
+  /** Tem ordem própria (seção order): o desenho segue a lista, grupo por grupo, de cima para baixo. */
+  ordered: boolean;
 }
 
 export const TYPE_LABEL: Record<ItemType, string> = {
@@ -33,7 +38,7 @@ const at = (root: any, path: string[]) => path.reduce((n, k) => (isObj(n) ? n[k]
 const configured = (n: Props) => Object.keys(n).some((k) => k !== 'SHOW');
 const EMPTY: ThemeModel = {
   ok: false, error: null, line: 0, data: {}, width: 320, height: 480, size: '3.5"', orientation: 'portrait', led: '255, 255, 255',
-  author: '', elements: [], groups: [],
+  author: '', elements: [], groups: [], ordered: false,
 };
 
 function guessTextGroup(name: string): string {
@@ -60,7 +65,7 @@ export function readTheme(text: string): ThemeModel {
   const push = (path: string[], type: ItemType, props: Props, o: Partial<ThemeElement> & { group: string; label: string }) =>
     elements.push({
       id: path.join('/'), path, type, sensor: '', visible: props['SHOW'] !== false, interval: 0, intervalPath: null, props, extra: false,
-      back: false, locked: props['LOCKED'] === true, ...o, label: props['NAME'] ? String(props['NAME']) : o.label,
+      back: false, home: o.group, locked: props['LOCKED'] === true, ...o, label: props['NAME'] ? String(props['NAME']) : o.label,
     });
 
   const items = isObj(data['items']) ? Object.entries(data['items']).filter(([, v]) => isObj(v)) as [string, Props][] : [];
@@ -71,7 +76,7 @@ export function readTheme(text: string): ThemeModel {
       const sensor = DATA_TYPES.includes(type) ? String(p['SOURCE'] ?? 'CPU.PERCENTAGE') : '';
       push(['items', name], type, p, {
         sensor, extra: true, back, interval: Number(p['INTERVAL'] ?? 1), intervalPath: ['items', name, 'INTERVAL'],
-        group: sensor ? sensorDef(sensor).category : type === 'COVER' ? 'music' : 'media',
+        group: back ? 'background' : sensor ? sensorDef(sensor).category : type === 'COVER' ? 'music' : 'media',
         label: sensor ? `${sensorDef(sensor).label} · ${TYPE_LABEL[type]}` : type === 'COVER' ? TYPE_LABEL.COVER : name,
       });
     }
@@ -102,9 +107,10 @@ export function readTheme(text: string): ThemeModel {
   }
   pushItems(false);
 
+  const groups = buildGroups(data, elements), ordered = !!orderOf(data);
   return {
     ok: true, error: null, line: 0, data, width, height, size, orientation, led: colorText(display['DISPLAY_RGB_LED'], '255, 255, 255'),
-    author: String(data['author'] ?? 'desconhecido'), elements, groups: buildGroups(data, elements),
+    author: String(data['author'] ?? 'desconhecido'), elements: ordered ? groups.flatMap((g) => g.elements) : elements, groups, ordered,
   };
 }
 
@@ -124,13 +130,30 @@ function buildGroups(data: any, elements: ThemeElement[]): ThemeGroup[] {
   }
   for (const id of Object.keys(CATEGORIES)) if (elements.some((e) => e.group === id)) make(id);
   for (const e of elements) make(e.group).elements.push(e);
-  return [...groups.values()];
+  const list = [...groups.values()], order = orderOf(data);
+  if (!order) {
+    // Sem ordem própria vale a do programa original: a lista acompanha quem é desenhado primeiro.
+    const first = new Map(list.map((g) => [g, g.elements.length ? elements.indexOf(g.elements[0]) : elements.length]));
+    return list.sort((a, b) => first.get(a)! - first.get(b)!);
+  }
+  // Quem chegou depois da última arrumação fica na frente; imagens de fundo, atrás.
+  const place = (l: string[], id: string) => { const i = l.indexOf(id); return i < 0 ? l.length : i; };
+  const rank = (g: ThemeGroup) => (g.id === 'background' && !order.groups.includes(g.id) ? -1 : place(order.groups, g.id));
+  for (const g of list) g.elements.sort((a, b) => place(order.items, a.id) - place(order.items, b.id));
+  return list.sort((a, b) => rank(a) - rank(b));
+}
+/** A ordem guardada na tela, ou null quando ela nunca foi arrumada. */
+export function orderOf(data: any): { groups: string[]; items: string[] } | null {
+  const o = isObj(data) ? data['order'] : null, list = (v: unknown) => (Array.isArray(v) ? v.map(String) : []);
+  return isObj(o) ? { groups: list(o['GROUPS']), items: list(o['ITEMS']) } : null;
 }
 
 /** O fundo usado pela tela: preferido para que textos novos fiquem "transparentes" também no programa original. */
 export function backgroundOf(m: ThemeModel): string | null {
-  const bg = m.elements.find((e) => e.type === 'IMAGE' && e.path[0] === 'static_images' && !Number(e.props['X'] ?? 0) && !Number(e.props['Y'] ?? 0));
-  return bg ? String(bg.props['PATH']) : null;
+  // Pela ordem do arquivo, e não pela do desenho: arrumar a lista não pode trocar o fundo da tela.
+  const all = (Object.values(isObj(m.data['static_images']) ? m.data['static_images'] : {}) as unknown[]).filter((p): p is Props => isObj(p) && !Number(p['X'] ?? 0) && !Number(p['Y'] ?? 0));
+  const bg = all.find((p) => Number(p['WIDTH'] ?? m.width) >= m.width && Number(p['HEIGHT'] ?? m.height) >= m.height) ?? all[0];
+  return bg ? String(bg['PATH']) : null;
 }
 
 export function uniqueName(data: any, section: string, base: string): string {
@@ -196,7 +219,9 @@ export function addElement(text: string, n: NewElement): { text: string; id: str
 
 export function removeElements(text: string, els: ThemeElement[]): string {
   for (const e of els) text = yamlDelete(text, e.path);
-  return dropFromGroups(text, els.map((e) => e.id));
+  const ids = els.map((e) => e.id), order = orderOf(parseYaml(text).data);
+  if (order?.items.some((i) => ids.includes(i))) text = yamlSet(text, ['order', 'ITEMS'], order.items.filter((i) => !ids.includes(i)));
+  return dropFromGroups(text, ids);
 }
 function dropFromGroups(text: string, ids: string[], except?: string): string {
   const groups = parseYaml(text).data?.groups;
@@ -208,11 +233,16 @@ function dropFromGroups(text: string, ids: string[], except?: string): string {
   }
   return text;
 }
+/** Muda itens de grupo. Quem chega fica na frente dos que já estavam lá. */
 export function moveToGroup(text: string, ids: string[], group: string): string {
+  const m = readTheme(text), order = orderOf(m.data), saved = m.data?.groups;
+  if (order) text = yamlSet(text, ['order', 'ITEMS'], [...order.items.filter((i) => !ids.includes(i)), ...ids]);
   text = dropFromGroups(text, ids, group);
+  // De volta ao grupo de origem do item, basta sair do outro.
+  const away = isObj(saved) && group in saved ? ids : ids.filter((i) => m.elements.find((e) => e.id === i)?.home !== group);
+  if (!away.length) return text;
   const cur = parseYaml(text).data?.groups?.[group]?.ITEMS;
-  const list = [...new Set([...(Array.isArray(cur) ? cur.map(String) : []), ...ids])];
-  return yamlSet(text, ['groups', group, 'ITEMS'], list);
+  return yamlSet(text, ['groups', group, 'ITEMS'], [...new Set([...(Array.isArray(cur) ? cur.map(String) : []), ...away])]);
 }
 export function addGroup(text: string, name: string): { text: string; id: string } {
   let id = uniqueName(parseYaml(text).data, 'groups', name).toLowerCase();
@@ -251,7 +281,10 @@ export function changeSource(text: string, e: ThemeElement, sensor: string): { t
   }
   const { NAME: _name, ...props } = fits;
   const group = e.group === sensorDef(e.sensor).category ? undefined : e.group;
-  return addElement(removeElements(text, [e]), { type: e.type, sensor, props: { ...props, SHOW: true }, group });
+  const order = orderOf(parseYaml(text).data);
+  const r = addElement(removeElements(text, [e]), { type: e.type, sensor, props: { ...props, SHOW: true }, group });
+  // O item é outro no arquivo, mas para a pessoa é o mesmo: continua no lugar em que estava na ordem.
+  return order?.items.includes(e.id) ? { text: yamlSet(r.text, ['order', 'ITEMS'], order.items.map((i) => (i === e.id ? r.id : i))), id: r.id } : r;
 }
 /** Troca o fundo da tela e todas as referências a ele, para os textos continuarem casando com o fundo. */
 export function replaceBackground(text: string, file: string): string {

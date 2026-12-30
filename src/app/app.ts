@@ -6,16 +6,19 @@ import { Toast } from 'primeng/toast';
 import { Tooltip } from 'primeng/tooltip';
 import { AppState } from './core/app-state';
 import { invoke } from './core/desktop';
+import { Logs } from './core/logs';
 import { Unsaved } from './core/unsaved';
 import { FEATURES } from './features/registry';
 import { SettingsPanel } from './features/settings/settings-panel';
+import { LogPanel } from './shared/log-panel';
 import { StatusBar } from './shared/status-bar';
 import { UnsavedDialog } from './shared/unsaved-dialog';
 
 @Component({
   selector: 'app-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ConfirmDialog, Dialog, RouterLink, RouterLinkActive, RouterOutlet, SettingsPanel, StatusBar, Toast, Tooltip, UnsavedDialog],
+  imports: [ConfirmDialog, Dialog, LogPanel, RouterLink, RouterLinkActive, RouterOutlet, SettingsPanel, StatusBar, Toast, Tooltip, UnsavedDialog],
+  host: { '(document:keydown.f12)': '$event.preventDefault(); standalone || logs.toggle()', '[style.--dock]': "logs.open() && !standalone ? logs.height() + 'px' : '0px'" },
   template: `
     @if (!standalone) {
       <header>
@@ -30,7 +33,10 @@ import { UnsavedDialog } from './shared/unsaved-dialog';
       </header>
     }
     <main><router-outlet /></main>
-    @if (!standalone) { <app-status-bar /> }
+    @if (!standalone) {
+      @if (logs.open()) { <app-log-panel /> }
+      <app-status-bar />
+    }
     <p-dialog header="Configurações" [visible]="state.settingsOpen()" (visibleChange)="$event || closeSettings()" [modal]="true" [dismissableMask]="true"
       [draggable]="false" [style]="{ width: '920px', height: '86vh', maxWidth: '96vw' }" [contentStyle]="{ flex: '1', display: 'flex', minHeight: '0', padding: '0' }">
       @if (state.settingsOpen()) { <app-settings-panel (closed)="state.settingsOpen.set(false)" (detach)="detach()" /> }
@@ -52,6 +58,7 @@ import { UnsavedDialog } from './shared/unsaved-dialog';
 })
 export class App {
   protected readonly state = inject(AppState);
+  protected readonly logs = inject(Logs);
   private readonly unsaved = inject(Unsaved);
   protected readonly menu = FEATURES.filter((f) => f.menu);
   protected readonly standalone = location.hash.includes('configuracoes');

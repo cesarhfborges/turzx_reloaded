@@ -1,3 +1,4 @@
+import { CdkDrag, CdkDragHandle, CdkDropList } from '@angular/cdk/drag-drop';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -14,14 +15,14 @@ import { GroupCover } from '../../shared/item-thumb';
 @Component({
   selector: 'app-group-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Button, Dialog, FormsModule, GroupCover, InputText, RouterLink, SelectButton],
+  imports: [Button, CdkDrag, CdkDragHandle, CdkDropList, Dialog, FormsModule, GroupCover, InputText, RouterLink, SelectButton],
   template: `
-    <div class="bar"><div class="grow"><h2>Grupos</h2><p class="muted">Abra um grupo para ver e editar as telas dele.</p></div>
+    <div class="bar"><div class="grow"><h2>Grupos</h2><p class="muted">Abra um grupo para ver e editar as telas dele. Arraste para mudar a ordem.</p></div>
       <p-button label="Novo grupo" icon="pi pi-plus" (onClick)="ask()" /></div>
-    <div class="grid scroll">
-      @for (g of groups.all(); track g.id) {
-        <article [class.on]="g.id === groups.active().id">
-          <a class="pic" [routerLink]="['/grupos', g.id]" [attr.aria-label]="'Abrir ' + g.name"><app-group-cover [group]="g" /></a>
+    <div class="grid scroll" cdkDropList cdkDropListOrientation="mixed" (cdkDropListDropped)="groups.reorderGroups($event.previousIndex, $event.currentIndex)">
+      @for (g of groups.all(); track g.id; let n = $index) {
+        <article cdkDrag [class.on]="g.id === groups.active().id">
+          <a class="pic" cdkDragHandle [routerLink]="['/grupos', g.id]" [attr.aria-label]="'Abrir ' + g.name" title="Clique para abrir, arraste para ordenar (ou Alt + ← →)" (keydown.alt.arrowleft)="$event.preventDefault(); groups.reorderGroups(n, n - 1)" (keydown.alt.arrowright)="$event.preventDefault(); groups.reorderGroups(n, n + 1)"><app-group-cover [group]="g" /></a>
           <div class="row"><a class="grow ellipsis name" [routerLink]="['/grupos', g.id]">{{ g.name }}</a>@if (g.id === groups.active().id) { <span class="on-air">No ar</span> }</div>
           <p class="muted ellipsis"><i class="pi" [class]="g.kind === 'media' ? 'pi-images' : 'pi-th-large'" aria-hidden="true"></i> {{ groups.summary(g) }}</p>
           <div class="tools">
@@ -53,7 +54,7 @@ import { GroupCover } from '../../shared/item-thumb';
     :host { display: flex; flex-direction: column; padding: 20px 20px 0 } .bar { display: flex; align-items: center; gap: 12px } h2 { margin: 0; font-size: 20px }
     .grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 16px; align-content: start; padding: 18px 8px 20px 2px }
     article { min-width: 0; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); display: flex; flex-direction: column; gap: 6px } article:hover { border-color: light-dark(#b0b0b0, #555) } article.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) }
-    .pic { display: flex; height: 150px; padding: 10px; border-radius: 9px; background: light-dark(#f1f1f1, #1a1a1a); text-decoration: none; margin-bottom: 4px } app-group-cover { width: 100% } .name { font-size: 15px; font-weight: 600; color: inherit; text-decoration: none } article p i { font-size: 12px }
+    .pic { display: flex; height: 150px; padding: 10px; border-radius: 9px; background: light-dark(#f1f1f1, #1a1a1a); text-decoration: none; margin-bottom: 4px } app-group-cover { width: 100%; pointer-events: none } .name { font-size: 15px; font-weight: 600; color: inherit; text-decoration: none } article p i { font-size: 12px }
     .tools { display: flex; justify-content: space-between; margin-top: 2px } .add { min-height: 262px; border: 1.5px dashed var(--line); border-radius: 14px; background: none; color: var(--muted); cursor: pointer } .add:hover { color: var(--accent); border-color: var(--accent) }
     .kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px } .kinds button { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 14px; text-align: center; border: 1px solid var(--line); border-radius: 10px; background: var(--control); color: inherit; cursor: pointer } .kinds i { font-size: 26px; color: var(--accent) } .kinds span { font-size: 12px } .kinds .on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) }
   `,

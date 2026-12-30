@@ -4,6 +4,7 @@ import { dialog, shell } from 'electron';
 import { colorText, readTheme } from '../../shared/theme.ts';
 import type { ThemeInfo } from '../../shared/types.ts';
 import type { AppModule } from '../core/context.ts';
+import { log } from '../core/log.ts';
 import { writeAtomic } from '../core/stores.ts';
 
 /** Garante que o caminho pedido fica dentro da pasta: nomes com ".." são recusados. */
@@ -60,6 +61,7 @@ export const themesModule: AppModule = {
       writeAtomic(file(name), text);
       own.set(name, statSync(file(name)).mtimeMs);
       if (png) writeAtomic(inside(dir(), name, 'preview.png'), png);
+      log.info('Temas', `Tela "${name}" salva`);
       ctx.emit('themes:changed', name);
     });
     ctx.handle('themes:create', (raw, text, files) => {
@@ -67,18 +69,21 @@ export const themesModule: AppModule = {
       mkdirSync(inside(dir(), name));
       for (const f of files) writeAtomic(inside(dir(), name, basename(f.name)), f.data);
       writeAtomic(file(name), text);
+      log.info('Temas', `Tela "${name}" criada`);
       ctx.emit('themes:changed', name);
       return name;
     });
     ctx.handle('themes:duplicate', (from, raw) => {
       const name = freeName(cleanName(raw));
       cpSync(inside(dir(), from), inside(dir(), name), { recursive: true });
+      log.info('Temas', `Tela "${from}" duplicada como "${name}"`);
       ctx.emit('themes:changed', name);
       return name;
     });
     ctx.handle('themes:rename', (from, raw) => {
       const name = freeName(cleanName(raw));
       renameSync(inside(dir(), from), inside(dir(), name));
+      log.info('Temas', `Tela "${from}" renomeada para "${name}"`);
       ctx.emit('themes:changed', name);
       const groups = ctx.settings.get().groups.map((g) => ({ ...g, items: g.items.map((i) => (i.theme === from ? { ...i, theme: name } : i)) }));
       ctx.emit('settings:changed', ctx.settings.save({ groups }));
@@ -89,6 +94,7 @@ export const themesModule: AppModule = {
     ctx.handle('themes:remove', async (name) => {
       if (!existsSync(file(name))) throw new Error('Esta tela não existe mais.');
       await shell.trashItem(inside(dir(), name));
+      log.info('Temas', `Tela "${name}" enviada para a lixeira`);
       ctx.emit('settings:changed', ctx.settings.save({ groups: ctx.settings.get().groups.map((g) => ({ ...g, items: g.items.filter((i) => i.theme !== name) })) }));
       ctx.emit('themes:changed', name);
     });
@@ -133,7 +139,7 @@ export const themesModule: AppModule = {
           clearTimeout(timers.get(name));
           timers.set(name, setTimeout(() => {
             const p = join(dir(), name, 'theme.yaml');
-            if (existsSync(p) && own.get(name) !== statSync(p).mtimeMs) ctx.emit('themes:changed', name);
+            if (existsSync(p) && own.get(name) !== statSync(p).mtimeMs) { log.info('Temas', `Tela "${name}" mudou por fora do app`); ctx.emit('themes:changed', name); }
           }, 200));
         });
         watcher.on('error', () => undefined);

@@ -2,7 +2,7 @@
  * Edição cirúrgica de YAML: troca só o trecho alterado, preservando comentários, ordem e recuos do arquivo.
  * Lê com as regras do YAML 1.1, as mesmas do programa original, para que os dois entendam o arquivo igual.
  */
-import { Document, isMap, isScalar, parseDocument, stringify, type Tags, type YAMLMap } from 'yaml';
+import { Document, isMap, isScalar, isSeq, parseDocument, stringify, type Tags, type YAMLMap } from 'yaml';
 
 /** O PyYAML não trata "y" e "n" como sim e não: sem isto, a posição "Y" de cada item se perderia. */
 const customTags = (tags: Tags): Tags => tags.map((t) => {
@@ -76,6 +76,11 @@ export function yamlSet(text: string, path: YamlPath, value: unknown): string {
   if (isScalar(node) && node.range && !isObj && node.range[1] > node.range[0]) {
     const quoted = typeof value === 'string' && node.type === 'QUOTE_DOUBLE';
     const t = text.slice(0, node.range[0]) + (quoted ? JSON.stringify(value) : scalarText(value)) + text.slice(node.range[1]);
+    if (ok(t)) return t;
+  }
+  // Uma lista escrita em uma linha só troca de conteúdo no mesmo lugar.
+  if (isSeq(node) && node.flow && node.range && Array.isArray(value)) {
+    const t = text.slice(0, node.range[0]) + scalarText(value) + text.slice(node.range[1]);
     if (ok(t)) return t;
   }
   if (node === undefined) {

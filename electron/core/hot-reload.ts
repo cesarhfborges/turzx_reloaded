@@ -2,6 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, watch } from 'node:fs';
 import { join } from 'node:path';
 import { app, BrowserWindow } from 'electron';
+import { log } from './log.ts';
 
 type Part = 'ui' | 'main';
 const SCRIPT: Record<Part, string> = { ui: 'scripts/build-ui.mjs', main: 'scripts/build-main.mjs' };
@@ -38,7 +39,7 @@ export function hotReload(root: string, reopen: () => void, busy: (part: Part) =
     const end = (code: number | null) => {
       if (running !== child) return;
       running = null;
-      if (code) { console.log(`[dev] ${part}: ainda não monta\n${out.slice(-3000)}`); note('Mudança em andamento: continuo mostrando a última versão que funciona'); }
+      if (code) { log.error('Desenvolvimento', `${part}: ainda não monta`, out.slice(-3000)); console.error(out.slice(-3000)); note('Mudança em andamento: continuo mostrando a última versão que funciona'); }
       else if (!waiting.size) note('');
       next();
     };
@@ -70,5 +71,5 @@ export function hotReload(root: string, reopen: () => void, busy: (part: Part) =
     ];
     watchers.forEach((w) => w.on('error', () => undefined));
     app.on('before-quit', () => { watchers.forEach((w) => w.close()); clearTimeout(buildTimer); running?.kill(); });
-  } catch (e) { console.log('[dev] sem vigilância de arquivos:', (e as Error).message); }
+  } catch (e) { log.warn('Desenvolvimento', `Sem vigilância de arquivos: ${(e as Error).message}`); }
 }

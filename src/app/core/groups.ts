@@ -1,3 +1,4 @@
+import { moveItemInArray } from '@angular/cdk/drag-drop';
 import { computed, inject, Injectable } from '@angular/core';
 import { available, mediaItem, newGroup, newId, themeItem } from '@shared/groups';
 import type { GroupItem, ScreenGroup } from '@shared/types';
@@ -81,6 +82,13 @@ export class Groups {
     const items = g.items.filter((i) => i.id !== moved.id), at = items.findIndex((i) => i.id === target.id);
     items.splice(from < to ? at + 1 : at, 0, moved);
     void this.update(g.id, { items });
+  }
+  /** A ordem dos próprios grupos, igual no painel e na página deles. */
+  reorderGroups(from: number, to: number): void {
+    const list = [...this.all()];
+    if (!list[from] || !list[to] || from === to) return;
+    moveItemInArray(list, from, to);
+    void this.save(list);
   }
   private async release(items: GroupItem[]): Promise<void> {
     const files = items.flatMap((i) => (i.file ? [i.file] : []));

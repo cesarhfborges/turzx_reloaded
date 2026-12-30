@@ -54,6 +54,8 @@ export class Player {
     });
     effect(() => { const m = this.mode(); this.renderer.locale = this.state.info().locale; untracked(() => { this.renderer.setMode(m); this.need(); }); });
     effect(() => { const c = this.state.themeChange(); untracked(() => { const t = this.current()?.theme; if (c.n && t && (c.name === t || !c.name)) void this.open(true); }); });
+    // Vão para o painel Logs, com o nome da tela.
+    effect(() => { const e = this.error(), l = this.problems(), t = untracked(this.title); if (e) console.error(`[Telas] ${t}: ${e}`); for (const p of l) console.warn(`[Telas] ${t}: ${p}`); });
     effect(() => { if (this.state.status().state !== 'running') this.sent = null; });
     listen('sensors:data', (s) => this.renderer.setSnapshot(s));
     void invoke('sensors:latest').then((s) => this.renderer.setSnapshot(s));

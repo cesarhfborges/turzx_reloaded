@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { userInfo } from 'node:os';
 import type { HwLib } from '../../shared/types.ts';
 import type { AppModule } from '../core/context.ts';
+import { log } from '../core/log.ts';
 import { run, stream, which } from '../core/run.ts';
 import { amdGpu, cpuTemperature, fans, hasGpuFrom } from './linux-sensors.ts';
 
@@ -92,9 +93,11 @@ export const hwlibsModule: AppModule = {
       const [cmd, ...args] = linux ? ['pkexec', ...e.argv] : e.argv;
       if (!which(cmd)) return { ok: false, message: `Não encontrei o programa "${cmd}", que pede a senha de administrador.` };
       ctx.emit('hwlibs:log', `$ ${e.argv.join(' ')}\n`);
-      let last = '';
+      log.info('Bibliotecas', `${e.name}: aplicando`, `$ ${e.argv.join(' ')}`);
+      let last = '', out = '';
       installing++;
-      const code = await stream(cmd, args, (t) => { last = t.trim().split('\n').at(-1) || last; ctx.emit('hwlibs:log', t); }).finally(() => { installing--; });
+      const code = await stream(cmd, args, (t) => { out += t; last = t.trim().split('\n').at(-1) || last; ctx.emit('hwlibs:log', t); }).finally(() => { installing--; });
+      log[code === 0 ? 'info' : 'error']('Bibliotecas', code === 0 ? `${e.name}: pronto` : `${e.name}: terminou com o código ${code}`, out);
       if (code === 0) return { ok: true, message: `${e.name}: pronto.` };
       if (linux && code === 126) return { ok: false, message: 'O pedido de senha foi fechado, e nada foi alterado.' };
       const why = last ? ` O sistema respondeu: ${last.slice(0, 200)}` : '';

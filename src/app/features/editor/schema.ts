@@ -1,10 +1,11 @@
 import { parseMarket, sensorDef } from '@shared/catalog';
+import { FX_DEFAULTS as FX, FX_MAX } from '@shared/effects';
 import type { ThemeElement } from '@shared/theme';
 import { maxDecimals, measureOf, unitOf } from '@shared/units';
 
 /** Campos que cada tipo de item mostra no painel da direita. Para um campo novo, basta acrescentar uma linha. */
 export interface Field {
-  key: string; label: string; kind: 'number' | 'text' | 'lines' | 'color' | 'bool' | 'select' | 'font' | 'file' | 'steps';
+  key: string; label: string; kind: 'number' | 'text' | 'lines' | 'color' | 'bool' | 'select' | 'font' | 'file' | 'steps' | 'slider';
   /** Unidade escrita ao lado do valor. */
   unit?: string;
   options?: { value: string; label: string }[]; def?: unknown; min?: number; max?: number; decimals?: number; files?: RegExp; pick?: 'image' | 'gif' | 'video';
@@ -13,6 +14,7 @@ export interface Section { title: string; fields: Field[] }
 const n = (key: string, label: string, def?: number, min?: number, max?: number, decimals = 0): Field => ({ key, label, kind: 'number', def, min, max, decimals });
 const c = (key: string, label: string, def = '0, 0, 0'): Field => ({ key, label, kind: 'color', def });
 const b = (key: string, label: string, def = false): Field => ({ key, label, kind: 'bool', def });
+const slide = (key: string, label: string, def: number, max: number, unit: string, min = 0): Field => ({ key, label, kind: 'slider', def, min, max, unit });
 const sel = (key: string, label: string, def: string, o: Record<string, string>): Field => ({ key, label, kind: 'select', def, options: Object.entries(o).map(([value, l]) => ({ value, label: l })) });
 
 const SIZE = [n('WIDTH', 'Largura', undefined, 1), n('HEIGHT', 'Altura', undefined, 1)];
@@ -47,9 +49,35 @@ const LOOK = [
   n('OPACITY', 'Opacidade (%)', 100, 0, 100), n('RADIUS', 'Cantos arredondados', 0, 0), n('ROTATION', 'Rotação (graus)', 0, -360, 360),
 ];
 
+/** Cada efeito tem a própria chave de ligar; as quantidades só aparecem com ele ligado. */
+function paintEffects(e: ThemeElement): Section[] {
+  const on = (k: string) => e.props[k] === true, line = e.type === 'LINE_GRAPH';
+  return [
+    { title: 'Degradê', fields: [b('GRADIENT', 'Usar degradê'), ...(on('GRADIENT') ? [
+      slide('GRADIENT_AMOUNT', 'Quantidade', FX.GRADIENT_AMOUNT, FX_MAX.amount, '%'), c('GRADIENT_COLOR', 'Segunda cor', FX.GRADIENT_COLOR),
+      sel('GRADIENT_DIRECTION', 'Direção', FX.GRADIENT_DIRECTION, line ? { along: 'Da esquerda para a direita', across: 'De baixo para cima' } : { along: 'Ao longo da barra', across: 'De lado a lado' }),
+      ...((e.props['GRADIENT_DIRECTION'] ?? FX.GRADIENT_DIRECTION) === 'along' && !line ? [sel('GRADIENT_END', 'Termina', FX.GRADIENT_END, { bar: 'No fim da barra', fill: 'No valor atual' })] : []),
+    ] : [])] },
+    { title: 'Brilho', fields: [b('GLOW', 'Usar brilho'), ...(on('GLOW') ? [
+      slide('GLOW_AMOUNT', 'Quantidade', FX.GLOW_AMOUNT, FX_MAX.amount, '%'), slide('GLOW_SIZE', 'Alcance', FX.GLOW_SIZE, FX_MAX.glow, ' px', 1),
+      b('GLOW_SAME_COLOR', line ? 'Mesma cor da linha' : 'Mesma cor da barra', FX.GLOW_SAME_COLOR), ...(e.props['GLOW_SAME_COLOR'] === false ? [c('GLOW_COLOR', 'Cor do brilho', FX.GLOW_COLOR)] : []),
+    ] : [])] },
+  ];
+}
+function textEffects(e: ThemeElement): Section[] {
+  return [
+    { title: 'Sombra do texto', fields: [b('SHADOW', 'Usar sombra'), ...(e.props['SHADOW'] === true ? [
+      slide('SHADOW_AMOUNT', 'Quantidade', FX.SHADOW_AMOUNT, FX_MAX.amount, '%'), slide('SHADOW_BLUR', 'Suavidade', FX.SHADOW_BLUR, FX_MAX.blur, ' px'),
+      slide('SHADOW_X', 'Para o lado', FX.SHADOW_X, FX_MAX.offset, ' px', -FX_MAX.offset), slide('SHADOW_Y', 'Para baixo', FX.SHADOW_Y, FX_MAX.offset, ' px', -FX_MAX.offset), c('SHADOW_COLOR', 'Cor da sombra', FX.SHADOW_COLOR),
+    ] : [])] },
+    { title: 'Contorno do texto', fields: [b('TEXT_OUTLINE', 'Usar contorno'), ...(e.props['TEXT_OUTLINE'] === true ? [
+      slide('TEXT_OUTLINE_WIDTH', 'Espessura', FX.TEXT_OUTLINE_WIDTH, FX_MAX.outline, ' px', 1), c('TEXT_OUTLINE_COLOR', 'Cor do contorno', FX.TEXT_OUTLINE_COLOR),
+    ] : [])] },
+  ];
+}
+
 export function sectionsOf(e: ThemeElement): Section[] {
   const market = !!parseMarket(e.sensor), trend = market ? TREND : [];
-  const layer: Section[] = e.extra ? [{ title: 'Camada', fields: [sel('LAYER', 'Posição', 'front', { front: 'Na frente de tudo', back: 'Atrás dos textos e dados' })] }] : [];
   const out: Section[] = [], RANGE = range(measureOf(e.sensor).native);
   switch (e.type) {
     case 'STATIC_TEXT': out.push({ title: 'Texto', fields: [{ key: 'TEXT', label: 'Conteúdo', kind: 'lines' }, ...FONT] }, { title: 'Alinhamento', fields: ALIGN }); break;
@@ -78,7 +106,9 @@ export function sectionsOf(e: ThemeElement): Section[] {
     case 'COVER': out.push({ title: 'Capa da música', fields: [...SIZE, ...LOOK] }); break;
     case 'SHAPE': out.push({ title: 'Forma', fields: [sel('KIND', 'Forma', 'rect', { rect: 'Retângulo', ellipse: 'Elipse' }), ...SIZE, c('COLOR', 'Cor', '255, 255, 255'), n('OPACITY', 'Opacidade (%)', 100, 0, 100), n('RADIUS', 'Cantos arredondados', 0, 0), n('BORDER_WIDTH', 'Borda', 0, 0, 100), c('BORDER_COLOR', 'Cor da borda')] }); break;
   }
-  return [...out, ...layer];
+  if (['GRAPH', 'RADIAL', 'LINE_GRAPH'].includes(e.type)) out.push(...paintEffects(e));
+  if (['TEXT', 'STATIC_TEXT'].includes(e.type) || (e.type === 'RADIAL' && e.props['SHOW_TEXT'])) out.push(...textEffects(e));
+  return out;
 }
 /** "Mostrar sufixo (%)" e "Mostrar sufixo (°C)" são a mesma opção; já um mínimo em % e outro em °C, não. */
 const plain = (f: Field) => (f.key === 'SHOW_UNIT' ? f.label.replace(/ \(.*\)$/, '') : f.label);

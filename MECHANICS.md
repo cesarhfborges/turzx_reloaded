@@ -163,6 +163,8 @@ O programa original é Python em texto aberto: não há código de máquina para
 - A taxa de rede divide pelo tempo que passou de fato, não pelo intervalo pedido.
 - Antes de AM/PM vai um espaço comum, não o espaço estreito que quase nenhuma fonte tem.
 - Cada item pode escolher unidade (`UNIT`), casas (`DECIMALS`) e esconder o sufixo também em rede, clima e sensores personalizados. Sem escolha, o texto é o do original. Memória conta de 1024 em 1024 e disco de 1000 em 1000, como nele. O mínimo de caracteres vale para a parte inteira: as casas pedidas em `DECIMALS` entram por fora dele.
+- Ordem de desenho: a tela segue a ordem do original até a primeira arrumação na lista. Depois vale a seção `order:` do tema, que o original ignora: lá a tela continua na ordem dele. Em telas arrumadas, os itens não repõem mais o recorte da imagem de fundo, para não furar o que estiver no meio.
+- Efeitos visuais (`GRADIENT`, `GLOW`, `SHADOW`, `TEXT_OUTLINE` e suas quantidades) só existem aqui: o original ignora as chaves e desenha o item liso. Em telas com algum efeito ligado, os itens não repõem o recorte da imagem de fundo, para não cortar o brilho do vizinho.
 - Só existem aqui: trava de item (`LOCKED`), cor conforme o valor (`COLOR_STEPS`), música e volume (`MUSIC.*`), capa da música (`COVER`) e balão de avisos. O original ignora essas chaves nos temas.
 - Clima com provedor escolhido: Open-Meteo (padrão sem chave) ou OpenWeatherMap (o do original), consultados a cada 1 hora ou no tempo escolhido em Configurações, e não no intervalo do tema. Com a localização de exemplo do original, a tela pede a cidade em vez de mostrar o tempo de Lyon.
 - "Estilo macOS" e "Estilo Windows" (avisos, música e volume) são desenhos próprios que lembram esses sistemas, sem logotipos; o fundo translúcido desfoca o que está atrás.
@@ -173,3 +175,5 @@ O programa original é Python em texto aberto: não há código de máquina para
 - 8320 textos e números produzidos pelas funções do original e comparados com os daqui: iguais, fora o espaço antes de AM/PM e o sinal de "-0". Uma amostra fica em `tests/original-values.test.ts`.
 - 74 temas desenhados pelos dois programas com os dados de exemplo: em média 0,83 % dos pontos têm diferença visível, no pior caso 4,75 % (suavização de letras pequenas).
 - 299 mensagens de 13 combinações de aparelho e versão, idênticas byte a byte (`tests/drivers.test.ts`). O aparelho físico não foi usado.
+- Arrumar a lista sem mudar nada de lugar mantém o desenho: das 80 telas, 77 ficam idênticas e 3 mudam de 7 a 54 pontos, em beiradas de letras que se encostam (dados de exemplo, 27/12/2026).
+- Com os efeitos desligados, as 80 telas saem idênticas, ponto a ponto, às de antes deles. Com todos no máximo em todos os itens, um quadro leva cerca de 7 ms na tela de 3.5" e 17 ms na de 8" (28/12/2026, neste computador, sem o display).

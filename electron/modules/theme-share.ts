@@ -7,6 +7,7 @@ import { openPack, packLayout, PICTURE, references, usesExtras, wanted, type Pac
 import { readTheme } from '../../shared/theme.ts';
 import type { ThemeImport } from '../../shared/types.ts';
 import type { AppContext, AppModule } from '../core/context.ts';
+import { log } from '../core/log.ts';
 import { writeAtomic } from '../core/stores.ts';
 import { inside } from './themes.ts';
 
@@ -95,6 +96,7 @@ export const themeShareModule: AppModule = {
         : { title: 'Escolher temas compactados', properties: ['openFile', 'multiSelections'], filters: [{ name: 'Temas compactados', extensions: ['zip'] }, { name: 'Todos os arquivos', extensions: ['*'] }] });
       if (r.canceled || !r.filePaths.length) return null;
       const out = importPacks(ctx, r.filePaths);
+      log[out.problems.length ? 'warn' : 'info']('Temas', `Importação: ${out.added.length} tela(s) e ${out.fonts} fonte(s)`, [...out.added, ...out.problems, ...out.missing.map((f) => `Fonte não encontrada: ${f}`)].join('\n'));
       if (out.added.length) ctx.emit('themes:changed', out.added[0]);
       return out;
     });
@@ -104,6 +106,7 @@ export const themeShareModule: AppModule = {
       const { zip, extras } = exportPack(ctx, name);
       const to = extname(r.filePath) ? r.filePath : `${r.filePath}.zip`;
       writeAtomic(to, Buffer.from(zip));
+      log.info('Temas', `Tela "${name}" exportada`);
       return { file: basename(to), extras };
     });
   },

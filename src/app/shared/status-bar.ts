@@ -5,6 +5,7 @@ import type { Appearance } from '@shared/types';
 import { AppState } from '../core/app-state';
 import { Balloons } from '../core/balloons';
 import { Groups } from '../core/groups';
+import { Logs } from '../core/logs';
 import { Player } from '../core/player';
 import { Unsaved } from '../core/unsaved';
 
@@ -38,6 +39,8 @@ const SYSTEMS: Record<string, string> = { linux: 'Linux', win32: 'Windows', darw
       @if (unsaved.pending().length) { <span class="alert" role="status"><i class="pi pi-pencil" aria-hidden="true"></i>Não salvo</span> }
       <button type="button" class="low" (click)="state.openSettings('monitor')" pTooltip="De onde vêm os números das telas" tooltipPosition="top"><i class="pi pi-chart-line" aria-hidden="true"></i>{{ source() }}</button>
       <a class="low" routerLink="/temas"><i class="pi pi-palette" aria-hidden="true"></i>{{ state.themes().length }} temas</a>
+      <button type="button" class="logs" [class.on]="logs.open()" [attr.aria-expanded]="logs.open()" aria-controls="logs" (click)="logs.toggle()" pTooltip="Logs do app (F12)" tooltipPosition="top"><i class="pi pi-code" aria-hidden="true"></i>Logs
+        @if (logs.counts().error; as n) { <b [attr.aria-label]="n === 1 ? '1 erro' : n + ' erros'">{{ n > 99 ? '99+' : n }}</b> }</button>
       <button type="button" (click)="nextLook()" [pTooltip]="look().tip" tooltipPosition="top" [attr.aria-label]="look().tip"><i class="pi" [class]="look().icon" aria-hidden="true"></i>{{ look().label }}</button>
       <span [pTooltip]="'TURZX Studio ' + state.info().version + ' no ' + system()" tooltipPosition="top">v{{ state.info().version }}</span>
     </div>
@@ -48,6 +51,7 @@ const SYSTEMS: Record<string, string> = { linux: 'Linux', win32: 'Windows', darw
     .bar > :not(.grow) { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border: 0; border-radius: 4px; background: none; color: inherit; font-size: inherit; text-decoration: none; font-variant-numeric: tabular-nums; }
     .bar > button { cursor: pointer; } .bar > button:hover, .bar > a:hover { background: light-dark(#eee, #333); color: var(--text); }
     .bar > .alert { color: var(--warn); } .pi { font-size: 12px; }
+    .bar > .logs.on { background: light-dark(#e3effa, #17394b); color: var(--accent); } b { padding: 0 6px; border-radius: 8px; background: var(--bad); color: light-dark(#fff, #000); font-size: 11px; line-height: 15px; font-weight: 600; }
     .display { min-width: 0; max-width: 380px; } .air { min-width: 0; max-width: 300px; }
     em { font-style: normal; font-size: 11px; line-height: 15px; padding: 0 7px; border-radius: 10px; border: 1px solid var(--line); }
     .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
@@ -57,6 +61,7 @@ const SYSTEMS: Record<string, string> = { linux: 'Linux', win32: 'Windows', darw
 })
 export class StatusBar {
   protected readonly state = inject(AppState);
+  protected readonly logs = inject(Logs);
   protected readonly player = inject(Player);
   protected readonly unsaved = inject(Unsaved);
   private readonly groups = inject(Groups);

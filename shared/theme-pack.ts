@@ -3,6 +3,7 @@
  * Não há um jeito só: o tema vem numa pasta, solto na raiz, vários juntos, dentro de res/themes, ou com um .yaml de nome livre.
  * As fontes vêm em res/fonts, ao lado do tema ou soltas; quem diz onde cada uma deve ficar é o próprio tema.
  */
+import { hasEffects } from './effects.ts';
 import { readTheme } from './theme.ts';
 
 export interface PackFile { path: string; data(): Uint8Array }
@@ -87,9 +88,9 @@ export function openPack(list: PackFile[], packName: string, hasFont: (path: str
 }
 /** Usa algo que só este app desenha? O programa original abre o tema do mesmo jeito, sem essas partes. */
 export function usesExtras(data: any): boolean {
-  if (data?.items && Object.keys(data.items).length) return true;
-  const walk = (v: any): boolean => !!v && typeof v === 'object' && ('UNIT' in v || 'DECIMALS' in v || 'COLOR_STEPS' in v || Object.values(v).some(walk));
-  return walk(data?.STATS);
+  if (data?.order || (data?.items && Object.keys(data.items).length)) return true;
+  const walk = (v: any): boolean => !!v && typeof v === 'object' && ('UNIT' in v || 'DECIMALS' in v || 'COLOR_STEPS' in v || hasEffects(v) || Object.values(v).some(walk));
+  return walk(data?.STATS) || walk(data?.static_text);
 }
 /** Onde cada arquivo vai no pacote exportado: só a pasta do tema ou, com fontes próprias, a árvore res/ do programa original. */
 export function packLayout(name: string, files: string[], fonts: string[]): { theme: (p: string) => string; own: string[]; font: (p: string) => string } {

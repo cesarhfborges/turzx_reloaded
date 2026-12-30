@@ -4,12 +4,14 @@ import { Button } from 'primeng/button';
 import { InputNumber } from 'primeng/inputnumber';
 import { InputText } from 'primeng/inputtext';
 import { Select } from 'primeng/select';
+import { Slider } from 'primeng/slider';
 import { Textarea } from 'primeng/textarea';
 import { ToggleSwitch } from 'primeng/toggleswitch';
 import { sensorDef, SIZES } from '@shared/catalog';
+import { hasEffects } from '@shared/effects';
 import { backgroundOf, changeSource, moveToGroup, setProp, TYPE_LABEL, type ThemeElement } from '@shared/theme';
 import { measureOf, unitOf } from '@shared/units';
-import { yamlSet } from '@shared/yaml-edit';
+import { yamlDelete, yamlSet } from '@shared/yaml-edit';
 import { solidBackground } from '../../engine/preview';
 import { EditorStore } from './editor-store';
 import { ColorField, Dpad, fromHex, StepsField, toHex } from './fields';
@@ -19,7 +21,7 @@ import { commonSections, hasBackdrop, type Field } from './schema';
 @Component({
   selector: 'app-inspector',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Button, ColorField, Dpad, FormsModule, InputNumber, InputText, Select, StepsField, Textarea, ToggleSwitch],
+  imports: [Button, ColorField, Dpad, FormsModule, InputNumber, InputText, Select, Slider, StepsField, Textarea, ToggleSwitch],
   template: `
     @if (st.selected().length) {
       <div class="head"><h3 class="ellipsis grow" [title]="title()">{{ title() }}</h3>
@@ -30,6 +32,14 @@ import { commonSections, hasBackdrop, type Field } from './schema';
       <h4>Posição</h4>
       <div class="pads"><app-dpad [step]="1" [disabled]="stuck()" (moved)="st.move($event.dx, $event.dy)" /><app-dpad [step]="10" [disabled]="stuck()" (moved)="st.move($event.dx, $event.dy)" /></div>
       <p class="muted tip">Também com as setas do teclado; com Shift, de 10 em 10.</p>
+      <h4>Ordem</h4>
+      <div class="order" role="group" aria-label="Ordem de desenho">
+        <p-button icon="pi pi-angle-double-up" severity="secondary" [fluid]="true" ariaLabel="Atrás de tudo" title="Atrás de tudo (primeiro da lista)" (onClick)="st.order(-1, true)" />
+        <p-button icon="pi pi-angle-up" severity="secondary" [fluid]="true" ariaLabel="Um passo para trás" title="Um passo para trás (Alt + ↑)" (onClick)="st.order(-1)" />
+        <p-button icon="pi pi-angle-down" severity="secondary" [fluid]="true" ariaLabel="Um passo para a frente" title="Um passo para a frente (Alt + ↓)" (onClick)="st.order(1)" />
+        <p-button icon="pi pi-angle-double-down" severity="secondary" [fluid]="true" ariaLabel="Na frente de tudo" title="Na frente de tudo (último da lista)" (onClick)="st.order(1, true)" />
+      </div>
+      <p class="muted tip">Em cima na lista fica atrás; embaixo, na frente. Dá para arrastar na própria lista.</p>
       @if (many()) { <p class="muted tip">Aparece aqui só o que os itens escolhidos têm em comum. O que você mudar vale para todos.</p> }
         <div class="form">
           @for (a of axes; track a.key) {
@@ -44,6 +54,7 @@ import { commonSections, hasBackdrop, type Field } from './schema';
           @if (timed()) { <label for="f-int">Atualizar a cada</label><p-inputnumber inputId="f-int" suffix=" s" [min]="0" [showButtons]="true" [maxFractionDigits]="1" [placeholder]="blank" [ngModel]="same(intervalOf) ?? null" (ngModelChange)="interval($event ?? 1)" /> }
         </div>
         @if (timed() && same(intervalOf) === 0) { <p class="warn tip">Com 0 segundo, {{ many() ? 'estes itens ficam desligados' : 'este item fica desligado' }}.</p> }
+        @if (!effects() && glowing()) { <p class="lock off"><i class="pi pi-eye-slash" aria-hidden="true"></i> <span class="grow">Os efeitos desta tela estão desligados.</span> <button type="button" class="link" (click)="useEffects(true)">Ligar</button></p> }
         @for (s of sections(); track s.title) {
           <h4>{{ s.title }}</h4>
           <div class="form">
@@ -52,6 +63,7 @@ import { commonSections, hasBackdrop, type Field } from './schema';
               @else { <label [for]="'p-' + f.key">{{ f.label }}</label> }
               @switch (f.kind) {
                 @case ('number') { <p-inputnumber [inputId]="'p-' + f.key" [showButtons]="true" [useGrouping]="false" [min]="f.min" [max]="f.max" [maxFractionDigits]="f.decimals" [placeholder]="mixed(f) ? blank : '' + (f.def ?? 'automático')" [ngModel]="number(f)" (ngModelChange)="set(f.key, $event ?? undefined)" /> }
+                @case ('slider') { <div class="row"><p-slider class="grow" [ariaLabel]="f.label" [min]="f.min!" [max]="f.max!" [ngModel]="number(f) ?? f.def" (ngModelChange)="set(f.key, $event)" /><span class="amount">{{ mixed(f) ? 'vários' : (number(f) ?? f.def) + f.unit! }}</span></div> }
                 @case ('color') { <app-color-field [mixed]="mixed(f)" [value]="value(f) ?? f.def" [label]="f.label" (changed)="set(f.key, $event)" /> }
                 @case ('bool') { <div class="row"><p-toggleswitch [inputId]="'p-' + f.key" [ngModel]="!mixed(f) && (value(f) ?? f.def)" (ngModelChange)="set(f.key, $event)" />@if (mixed(f)) { <small class="muted">{{ blank }}</small> }</div> }
                 @case ('lines') { <textarea pTextarea rows="2" [id]="'p-' + f.key" [placeholder]="mixed(f) ? blank : ''" [ngModel]="'' + (value(f) ?? '')" (ngModelChange)="set(f.key, $event)"></textarea> }
@@ -93,13 +105,16 @@ import { commonSections, hasBackdrop, type Field } from './schema';
         @if (st.animated()) { <p-button label="Tirar animação" icon="pi pi-times" severity="secondary" [fluid]="true" (onClick)="st.removeMotion()" /> }
       </div>
       <div class="form"><span>Cor lisa</span><app-color-field [value]="solid" label="Cor do fundo" (changed)="solidColor($event)" /></div>
+      <h4>Efeitos</h4>
+      <div class="form"><label for="s-fx">Mostrar efeitos</label><p-toggleswitch inputId="s-fx" [ngModel]="effects()" (ngModelChange)="useEffects($event)" /></div>
+      <p class="muted tip">Degradê, brilho, sombra e contorno são ajustados em cada item. Aqui você liga ou desliga todos de uma vez, sem perder os ajustes.</p>
       <p class="muted tip">Clique em um item na tela ou na lista para editá-lo.</p>
     }
   `,
   styles: `
     :host { display: block; overflow: auto; padding: 12px 14px 30px } .head { display: flex; align-items: center; gap: 2px } h4 { margin: 18px 0 8px; font-weight: 500; color: var(--accent) } .kind { margin-top: -2px; font-size: 12px } .lock { display: flex; align-items: center; gap: 7px; margin-top: 10px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 6px; font-size: 12px } .lock i { color: var(--accent) }
-    .pads { display: flex; justify-content: space-around } .tip { font-size: 12px; margin: 8px 0 } .form { grid-template-columns: 112px minmax(0, 1fr); font-size: 13px } h3 + .form { margin-top: 12px } .bgs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px }
-    textarea { width: 100%; resize: vertical } .row p-select { min-width: 0 }
+    .pads { display: flex; justify-content: space-around } .tip { font-size: 12px; margin: 8px 0 } .form { grid-template-columns: 112px minmax(0, 1fr); font-size: 13px } h3 + .form { margin-top: 12px } .order { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px } .order ::ng-deep button { width: 100% } .bgs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px }
+    .amount { min-width: 46px; text-align: right; font-size: 12px; color: var(--muted) } p-slider { margin: 0 8px } .off { margin-top: 14px } textarea { width: 100%; resize: vertical } .row p-select { min-width: 0 }
   `,
 })
 export class Inspector {
@@ -137,6 +152,9 @@ export class Inspector {
     const list = text ? all : all.map((g) => ({ ...g, items: g.items.filter((i) => !sensorDef(i.value).textOnly) })).filter((g) => g.items.length);
     return !e || list.some((g) => g.items.some((i) => i.value === e.sensor)) ? list : [{ label: 'Em uso', items: [{ label: sensorDef(e.sensor).label, value: e.sensor }] }, ...list];
   });
+  protected readonly effects = computed(() => this.m().data['display']?.['EFFECTS'] !== false);
+  protected readonly glowing = computed(() => this.sel().some((e) => hasEffects(e.props)));
+  protected useEffects(on: boolean): void { const t = this.st.text(), at = ['display', 'EFFECTS']; this.st.commit(on ? yamlDelete(t, at) : yamlSet(t, at, false)); }
   protected set(key: string, value: unknown): void { this.st.propAll(this.sel(), key, () => value); }
   protected place(key: string, value: number): void { this.st.propAll(this.sel().filter((e) => !e.locked), key, () => value); }
   /** A unidade de sempre não precisa ficar escrita no tema. */

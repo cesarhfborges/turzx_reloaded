@@ -1,4 +1,5 @@
 /** O que está tocando em qualquer programa que siga o padrão MPRIS (Spotify, navegadores, VLC, Rhythmbox...) e o volume do computador. */
+import { log } from '../core/log.ts';
 import type { ChildProcess } from 'node:child_process';
 import { readFile, stat } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -174,7 +175,7 @@ export class Music {
         ...(keep ? {} : { position, at: Date.now() }), cover: key === art.key && art.bytes.length ? `app://ui/capa/${art.id}` : '',
         can: { next: now.p.CanGoNext === true, previous: now.p.CanGoPrevious === true, seek: now.p.CanSeek === true && length > 0 && this.track.startsWith('/') },
       });
-    } catch (e) { console.warn('música:', (e as Error).message); } finally { this.busy = false; }
+    } catch (e) { log.warn('Multimídia', `Música: ${(e as Error).message}`); } finally { this.busy = false; }
   }
   private async cover(from: string[], again = 2): Promise<void> {
     const id = art.id + 1, key = from.join(' ');
@@ -190,7 +191,7 @@ export class Music {
         break;
       } catch (e) {
         if (art.id !== id) return;
-        console.warn('capa da música:', (e as Error).message);
+        log.warn('Multimídia', `Capa da música: ${(e as Error).message}`);
       }
     }
     this.set({ cover: art.bytes.length ? `app://ui/capa/${id}` : '' });

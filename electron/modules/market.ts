@@ -2,6 +2,7 @@
 import { parseMarket, type MarketRef } from '../../shared/catalog.ts';
 import type { MarketAsset, SensorSnapshot } from '../../shared/types.ts';
 import type { AppModule } from '../core/context.ts';
+import { log } from '../core/log.ts';
 
 const EVERY = 60_000;
 const COINGECKO = 'https://api.coingecko.com/api/v3';
@@ -53,7 +54,7 @@ export async function fetchQuotes(refs: MarketRef[]): Promise<SensorSnapshot> {
   });
   for (const r of refs.filter((x) => x.kind === 'stock'))
     jobs.push(json(`${YAHOO}/v8/finance/chart/${encodeURIComponent(r.symbol)}?range=1d&interval=5m`).then((d) => { Object.assign(out, quoteValues(r.key, parseStock(d))); }));
-  for (const j of await Promise.allSettled(jobs)) if (j.status === 'rejected') console.warn('cotações:', j.reason?.message);
+  for (const j of await Promise.allSettled(jobs)) if (j.status === 'rejected') log.warn('Cotações', j.reason?.message ?? String(j.reason));
   return out;
 }
 export async function searchAssets(kind: 'crypto' | 'stock', query: string): Promise<MarketAsset[]> {

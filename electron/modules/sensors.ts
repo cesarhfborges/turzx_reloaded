@@ -3,6 +3,7 @@ import { statfsSync } from 'node:fs';
 import { round1 } from '../../shared/pynum.ts';
 import type { SensorSnapshot } from '../../shared/types.ts';
 import type { AppContext, AppModule } from '../core/context.ts';
+import { log } from '../core/log.ts';
 import { run } from '../core/run.ts';
 import * as linux from './linux-sensors.ts';
 import { readLhm } from './lhm.ts';
@@ -136,7 +137,7 @@ export const sensorsModule: AppModule = {
         if (busy.has(c) || now - (last.get(c) ?? 0) < c.every * 1000 - 100 || !want.some((w) => c.needs.test(w))) continue;
         last.set(c, now);
         busy.add(c);
-        Promise.resolve().then(() => c.read(ctx)).then(publish).catch((e) => console.warn('sensor:', e.message)).finally(() => busy.delete(c));
+        Promise.resolve().then(() => c.read(ctx)).then(publish).catch((e) => log.warn('Sensores', e.message)).finally(() => busy.delete(c));
       }
       if (process.platform === 'win32' && ['AUTO', 'LHM'].includes(ctx.config.get().config.HW_SENSORS))
         readLhm().then((v) => v && publish(v)).catch(() => undefined);

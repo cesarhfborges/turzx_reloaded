@@ -65,7 +65,6 @@ import { AddScreens } from './add-screens';
     article { min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); display: flex; flex-direction: column; gap: 7px } article.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) } article.off .pic, article.off b { opacity: .4 } b { font-weight: 500 }
     .pic { height: 220px; padding: 8px; border: 0; border-radius: 9px; background: light-dark(#f1f1f1, #1a1a1a); cursor: pointer } .pic app-item-thumb { width: 100%; height: 100%; pointer-events: none } .tools { display: flex; justify-content: space-between }
     .add { min-height: 260px; padding: 16px; display: flex; flex-direction: column; gap: 10px; align-items: center; justify-content: center; border: 1.5px dashed var(--line); border-radius: 14px; background: none; color: var(--muted); cursor: pointer } .add i { font-size: 22px } .add:hover { color: var(--accent); border-color: var(--accent) }
-    .cdk-drag-preview { box-shadow: 0 10px 30px #0008 } .cdk-drag-placeholder { opacity: .25 } .cdk-drag-animating, .cdk-drop-list-dragging article:not(.cdk-drag-placeholder) { transition: transform .18s }
   `,
 })
 export class GroupDetail {

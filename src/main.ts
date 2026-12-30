@@ -40,6 +40,7 @@ bootstrapApplication(App, {
 }).catch((e) => {
   console.error(e);
   loading?.classList.add('failed');
+  loading?.querySelector('p')?.classList.add('copy');
   loading?.querySelector('p')?.replaceChildren(`Não foi possível abrir o app: ${(e as Error)?.message ?? e}`);
 });
 // Porta de teste: compara o desenho das telas com o do programa original, sem passar pela janela.

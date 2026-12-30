@@ -37,7 +37,7 @@ STATS:
       TEXT:
         SHOW: True
         SHOW_UNIT: True
-        X: 215
+        X: 250
         Y: 120
         FONT: roboto-mono/RobotoMono-Regular.ttf
         FONT_SIZE: 20
@@ -49,7 +49,7 @@ STATS:
       TEXT:
         SHOW: True
         SHOW_UNIT: True
-        X: 145
+        X: 156
         Y: 120
         FONT: roboto-mono/RobotoMono-Regular.ttf
         FONT_SIZE: 20
@@ -81,7 +81,7 @@ STATS:
       TEXT:
         SHOW: True
         SHOW_UNIT: True
-        X: 215
+        X: 250
         Y: 195
         FONT: roboto-mono/RobotoMono-Regular.ttf
         FONT_SIZE: 20
@@ -93,7 +93,7 @@ STATS:
       TEXT:
         SHOW: True
         SHOW_UNIT: True
-        X: 145
+        X: 156
         Y: 195
         FONT: roboto-mono/RobotoMono-Regular.ttf
         FONT_SIZE: 20
@@ -166,8 +166,8 @@ STATS:
         TEXT:
           SHOW: True
           SHOW_UNIT: True
-          X: 156
-          Y: 356
+          X: 201
+          Y: 364
           FONT: roboto-mono/RobotoMono-Regular.ttf
           FONT_SIZE: 15
           FONT_COLOR: 175, 175, 175
@@ -195,8 +195,8 @@ STATS:
         TEXT:
           SHOW: True
           SHOW_UNIT: True
-          X: 156
-          Y: 340
+          X: 201
+          Y: 348
           FONT: roboto-mono/RobotoMono-Regular.ttf
           FONT_SIZE: 15
           FONT_COLOR: 175, 175, 175
@@ -222,8 +222,8 @@ STATS:
       PERCENT_TEXT:
         SHOW: True
         SHOW_UNIT: True
-        X: 146
-        Y: 420
+        X: 180
+        Y: 440
         FONT: roboto-mono/RobotoMono-Regular.ttf
         FONT_SIZE: 20
         FONT_COLOR: 175, 175, 175
