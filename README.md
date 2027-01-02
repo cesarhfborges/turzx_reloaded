@@ -66,7 +66,7 @@ Para tudo funcionar sozinho, ligue em **Configurações > Geral** as opções "A
 - **Temas:** cerca de 80 telas prontas. Dá para duplicar, renomear, importar de `.zip` ou pasta e exportar.
 - **Editor:** visual, em código (YAML) ou dividido. Tem linhas guia, ímã, ordem de desenho, cadeado, unidades por dado, cor conforme o valor, degradê, brilho, sombra e contorno.
 - **Dados disponíveis:** CPU, GPU, memória, disco, rede, ping, data e hora, tempo ligado, clima, criptomoedas, ações e qualquer comando seu (sensores personalizados).
-- **Multimídia (Linux):** música, volume e avisos do computador aparecem por cima da tela, em vários estilos. Só funciona com a sua permissão, e os avisos nunca são gravados.
+- **Multimídia:** música, volume e avisos do computador aparecem por cima da tela, em vários estilos. Só funciona com a sua permissão, e os avisos nunca são gravados.
 - **Sensores:** todos os dados que o app lê, com o valor ao vivo, a busca e o detalhe de cada um.
 - **Logs:** botão **Logs** na barra de baixo, ou **F12**. Filtra por nível, parte do app e texto; copia e salva em arquivo.
 - **Atualização automática:** procura versões novas ao abrir e a cada 6 horas. Em **Configurações > Sobre** dá para verificar na hora, mudar o intervalo ou desligar.
@@ -104,7 +104,7 @@ Atualizar não mexe nessa pasta. Para fazer uma cópia de segurança, feche o ap
 | "Outro programa está usando o display" | Feche o programa do fabricante ou o turing-smart-screen-python |
 | Nada aparece no aparelho | Veja se o modo simulado está desligado em Configurações > Display |
 | O AppImage não abre e fala em FUSE | Instale o pacote `libfuse2` (`libfuse2t64` no Ubuntu 24.04) ou use o `.deb` |
-| Faltam temperaturas no Windows | Instale o LibreHardwareMonitor em Configurações > Sensores e ligue o *Remote Web Server* dele |
+| Faltam temperaturas no Windows | Em Configurações > Sensores, instale ou ative o LibreHardwareMonitor e aceite o pedido do Windows. O app configura tudo e o deixa abrindo com o computador |
 | Outro erro | Abra os **Logs** (F12), salve em arquivo e [abra uma issue](https://github.com/cesarhfborges/turzx_reloaded/issues). Leia o arquivo antes de anexar: ele pode ter nomes de pastas suas |
 
 ---

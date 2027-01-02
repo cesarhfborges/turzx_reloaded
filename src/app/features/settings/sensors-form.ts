@@ -26,7 +26,7 @@ import { readSensor } from '../../engine/format';
         <i class="pi" [class.pi-check-circle]="l.installed" [class.pi-exclamation-circle]="!l.installed" [class.ok]="l.installed" [class.warn]="!l.installed && !l.optional" aria-hidden="true"></i>
         <div class="grow"><strong>{{ l.name }}</strong> <span class="muted"> {{ l.purpose }}</span><br /><small class="muted">{{ l.detail }}</small></div>
         @if (l.installed) { <p-tag severity="success" value="Pronto" /> }
-        @else if (l.canInstall) { <p-button size="small" label="Instalar" [loading]="busy() === l.id" [disabled]="!!busy()" (onClick)="ask([l])" /> }
+        @else if (l.canInstall) { <p-button size="small" [label]="l.action ?? 'Instalar'" [loading]="busy() === l.id" [disabled]="!!busy()" (onClick)="ask([l])" /> }
         @else { <p-tag severity="secondary" value="Instalação manual" /> }
       </div>
     } @empty { <p class="muted">Verificando…</p> }
@@ -88,8 +88,8 @@ export class SensorsForm {
   protected async load(): Promise<void> { this.libs.set((await this.state.attempt(() => invoke('hwlibs:list'))) ?? []); }
   protected ask(list: HwLib[]): void {
     this.confirm.confirm({
-      header: list.length > 1 ? 'Instalar o que falta?' : `Instalar ${list[0].name}?`, icon: 'pi pi-download',
-      message: `${list.some((l) => l.needsAdmin) ? 'O sistema vai pedir a sua senha. ' : ''}Será executado: ${list.map((l) => l.command).join(' ; ')}`,
+      header: list.length > 1 ? 'Instalar o que falta?' : `${list[0].action ?? 'Instalar'} ${list[0].name}?`, icon: list[0].action ? 'pi pi-play' : 'pi pi-download',
+      message: `${list.some((l) => l.needsAdmin) ? 'O sistema vai pedir a sua senha. ' : ''}${list.some((l) => l.action) ? 'O app liga o servidor web dele (porta 8085), abre o programa e o deixa abrindo com o Windows. O Windows vai pedir permissão de administrador uma vez. ' : ''}Será executado: ${list.map((l) => l.command).join(' ; ')}`,
       accept: () => void this.install(list),
     });
   }

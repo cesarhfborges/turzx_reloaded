@@ -1,6 +1,7 @@
-/** O que está tocando em qualquer programa que siga o padrão MPRIS (Spotify, navegadores, VLC, Rhythmbox...) e o volume do computador. */
+/** O que está tocando em qualquer programa que siga o padrão MPRIS (Spotify, navegadores, VLC, Rhythmbox...) e o volume do computador. No Windows, o mesmo pelos controles de mídia do sistema. */
 import { log } from '../core/log.ts';
 import type { ChildProcess } from 'node:child_process';
+import { basename } from 'node:path';
 import { readFile, stat } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { net } from 'electron';
@@ -8,6 +9,7 @@ import { clock, type MusicState, positionAt, SILENCE } from '../../shared/multim
 import type { SensorSnapshot } from '../../shared/types.ts';
 import { run, which } from '../core/run.ts';
 import { BusWatch, call, hasBus, listener, NO_BUS } from '../core/user-bus.ts';
+import { deniedText, programName, WindowsMedia, type WinMessage, type WinSession } from '../core/windows-media.ts';
 
 const PREFIX = 'org.mpris.MediaPlayer2.', PATH = '/org/mpris/MediaPlayer2', PLAYER = 'org.mpris.MediaPlayer2.Player';
 const STATUS = { playing: 'Tocando', paused: 'Em pausa', stopped: '' };
@@ -60,6 +62,13 @@ const mixer = {
   },
 };
 
+const WIN_STATUS: Record<string, MusicState['status']> = { Playing: 'playing', Paused: 'paused' };
+/** O escolhido pela pessoa, depois o que toca, o que já estava na tela e o que está em pausa. */
+export function pickSession(list: WinSession[], chosen: string, current: string): WinSession | undefined {
+  const rank = (s: WinSession) => (s.id === chosen ? 0 : s.status === 'Playing' ? 1 : s.id === current ? 2 : s.status === 'Paused' ? 3 : 4);
+  return [...list].sort((a, b) => rank(a) - rank(b))[0];
+}
+
 export class Music {
   state: MusicState = SILENCE;
   private on = false;
@@ -86,13 +95,17 @@ export class Music {
       if (this.on) this.set({ access: ok ? { state: 'ok', message: '' } : { state: 'blocked', message: `O sistema não deixou ler a música: ${why}` } });
     },
   );
+  /** Só existe no Windows; no Linux tudo passa pelo barramento. */
+  private readonly win = process.platform === 'win32' ? new WindowsMedia('music', (m) => this.fromWindows(m)) : null;
+  private sessions: WinSession[] = [];
   constructor(changed: (s: MusicState) => void, publish: (v: SensorSnapshot) => void, wanted: () => string[]) { this.changed = changed; this.publish = publish; this.wanted = wanted; }
 
   enable(on: boolean): void {
     if (on === this.on) return;
     this.on = on;
     clearInterval(this.timer);
-    if (!on) { clearTimeout(this.artWait); clearTimeout(this.soundWait); this.sound?.kill(); this.sound = null; this.watch.stop(); this.state = SILENCE; this.changed(this.state); this.send(); return; }
+    if (!on) { clearTimeout(this.artWait); clearTimeout(this.soundWait); this.sound?.kill(); this.sound = null; this.watch.stop(); this.win?.stop(); this.sessions = []; this.state = SILENCE; this.changed(this.state); this.send(); return; }
+    if (this.win) { this.win.start(); this.timer = setInterval(() => this.tick(), 1000); return; }
     if (hasBus()) this.watch.start(); else this.set({ access: { state: 'blocked', message: NO_BUS } });
     this.timer = setInterval(() => this.tick(), 1000);
     this.hear();
@@ -121,11 +134,11 @@ export class Music {
   }
   private tick(): void {
     this.ticks++;
-    if (!this.sound) void this.volume();
+    if (!this.sound && !this.win) void this.volume();
     const want = this.wanted().some((w) => w.startsWith('MUSIC.'));
     if (!want) return;
     // Alguns programas não avisam quando a pessoa pula para outro trecho.
-    if (this.ticks % 10 === 0 && this.state.player) void this.refresh();
+    if (this.ticks % 10 === 0 && this.state.player && !this.win) void this.refresh();
     if (this.state.status === 'playing') this.send();
   }
   /** Sem permissão, os itens da tela avisam que não têm leitura; com permissão e nada tocando, ficam vazios. */
@@ -140,6 +153,49 @@ export class Music {
   private async volume(): Promise<void> {
     const v = await mixer.read().catch(() => ({ volume: null, muted: false }));
     if (this.on) this.set({ ...v, volume: Number.isFinite(v.volume) ? v.volume : null });
+  }
+  private fromWindows(m: WinMessage): void {
+    if (!this.on) return;
+    if (m.type === 'state') this.set({ access: m.ok ? { state: 'ok', message: '' } : { state: 'blocked', message: deniedText(m.why) } });
+    else if (m.type === 'volume') this.set({ volume: m.volume, muted: m.muted });
+    else if (m.type === 'cover') this.winCover(m.key, m.data);
+    else if (m.type === 'sessions') {
+      // Os vídeos do próprio app não contam como música.
+      const own = [basename(process.execPath).toLowerCase(), 'studio.turzx.app'];
+      this.sessions = m.list.filter((s) => !own.includes(s.id.toLowerCase()));
+      this.showSession();
+    }
+  }
+  private showSession(): void {
+    const s = pickSession(this.sessions, this.chosen, this.state.player), players = this.sessions.map((x) => ({ id: x.id, name: programName(x) }));
+    if (!s) { clearTimeout(this.artWait); art = { id: art.id + 1, key: '', type: '', bytes: new Uint8Array() }; this.set({ ...SILENCE, access: this.state.access, volume: this.state.volume, muted: this.state.muted }); return; }
+    const status = WIN_STATUS[s.status] ?? 'stopped', key = [s.id, s.title, s.artist, s.album].join('\n'), now = Date.now();
+    if (key !== art.key) {
+      clearTimeout(this.artWait);
+      art = { id: art.id + 1, key, type: '', bytes: new Uint8Array() };
+      this.askCover(s.id, key, 3, 250);
+    }
+    const same = s.title === this.state.title && status === this.state.status && s.id === this.state.player;
+    const at = status === 'playing' && s.at ? s.at : now, keep = same && Math.abs(positionAt(this.state, now) - (s.position + (now - at) / 1000)) < 1;
+    this.set({
+      players, player: s.id, status, title: s.title, artist: s.artist, album: s.album, length: s.length,
+      ...(keep ? {} : { position: s.position, at }), cover: art.bytes.length ? `app://ui/capa/${art.id}` : '',
+      can: { next: s.next, previous: s.previous, seek: s.seek && s.length > 0 },
+    });
+  }
+  /** O programa costuma informar o título antes da capa: pergunta de novo enquanto ela não chega. */
+  private askCover(id: string, key: string, times: number, wait: number): void {
+    this.artWait = setTimeout(() => {
+      if (!this.on || art.key !== key || art.bytes.length) return;
+      this.win?.send({ do: 'cover', id, key });
+      if (times > 1) this.askCover(id, key, times - 1, 2000);
+    }, wait);
+  }
+  private winCover(key: string, data: string): void {
+    const bytes = new Uint8Array(Buffer.from(data, 'base64')), type = sniff(bytes);
+    if (key !== art.key || !type || bytes.length > LIMIT) return;
+    art = { ...art, type, bytes };
+    this.set({ cover: `app://ui/capa/${art.id}` });
   }
   private async name(id: string): Promise<string> {
     let n = this.names.get(id);
@@ -199,9 +255,16 @@ export class Music {
     if (from.length && !art.bytes.length && again) this.artWait = setTimeout(() => { if (this.on && art.id === id) void this.cover(from, again - 1); }, 4000);
   }
   async command(what: 'toggle' | 'next' | 'previous' | 'seek' | 'player', value?: number | string): Promise<void> {
-    if (what === 'player') { this.chosen = String(value ?? ''); await this.refresh(); return; }
+    if (what === 'player') { this.chosen = String(value ?? ''); if (this.win) { this.showSession(); return; } await this.refresh(); return; }
     const id = this.state.player;
     if (!id || !this.on) return;
+    if (this.win) {
+      const to = Math.max(0, Math.min(this.state.length, Number(value) || 0));
+      this.win.send({ do: what, id, value: what === 'seek' ? to : undefined });
+      // O programa pode levar segundos para informar a nova posição.
+      if (what === 'seek') this.set({ position: to, at: Date.now() });
+      return;
+    }
     if (what === 'seek') {
       const to = Math.max(0, Math.min(this.state.length, Number(value) || 0));
       await call(id, PATH, PLAYER, 'SetPosition', 'ox', this.track, Math.round(to * 1e6));
@@ -210,6 +273,7 @@ export class Music {
   }
   async setVolume(v: number | 'mute'): Promise<void> {
     if (!this.on) return;
+    if (this.win) { this.win.send(v === 'mute' ? { do: 'mute' } : { do: 'volume', value: Math.round(Math.max(0, Math.min(100, v))) }); return; }
     if (v === 'mute') await mixer.mute(); else await mixer.set(v);
     await this.volume();
   }

@@ -140,7 +140,7 @@ export const sensorsModule: AppModule = {
         Promise.resolve().then(() => c.read(ctx)).then(publish).catch((e) => log.warn('Sensores', e.message)).finally(() => busy.delete(c));
       }
       if (process.platform === 'win32' && ['AUTO', 'LHM'].includes(ctx.config.get().config.HW_SENSORS))
-        readLhm().then((v) => v && publish(v)).catch(() => undefined);
+        readLhm(ctx.config.get().config.CPU_FAN).then((v) => v && publish(v)).catch(() => undefined);
       ctx.emit('sensors:data', latest);
     }, 1000);
   },

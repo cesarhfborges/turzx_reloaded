@@ -5,12 +5,13 @@
 import { type Access, type Notice, plainText } from '../../shared/multimedia.ts';
 import type { AppModule } from '../core/context.ts';
 import { BusWatch, hasBus, NO_BUS } from '../core/user-bus.ts';
+import { deniedText, WindowsMedia, winNotice } from '../core/windows-media.ts';
 import { Music } from './music.ts';
 import { needed } from './sensors.ts';
 
 const OFF: Access = { state: 'off', message: '' }, KEEP = 20;
 let music: Music | null = null;
-let watch: BusWatch | null = null;
+let watch: BusWatch | WindowsMedia | null = null;
 
 /** O pedido Notify(app, substitui, ícone, título, texto, ações, dicas, tempo) que um programa faz ao sistema. */
 export function noticeOf(m: any): Notice | null {
@@ -26,12 +27,20 @@ export const multimediaModule: AppModule = {
     let access = OFF, recent: Notice[] = [];
     const set = (a: Access) => { access = a; ctx.emit('notices:access', a); };
     music = new Music((s) => ctx.emit('music:changed', s), (v) => ctx.bus.emit('sensors:publish', v), needed);
-    watch = new BusWatch(["type='method_call',interface='org.freedesktop.Notifications',member='Notify'"], (m) => {
+    const arrived = (n: Notice) => {
+      recent = [n, ...recent.filter((x) => x.id !== n.id)].slice(0, KEEP);
+      ctx.emit('notice', n);
+    };
+    const windows = process.platform === 'win32';
+    watch = windows ? new WindowsMedia('notices', (m) => {
+      if (m.type === 'state') set(m.ok ? { state: 'ok', message: '' } : { state: 'blocked', message: deniedText(m.why) });
+      const n = m.type === 'notice' ? winNotice(m) : null;
+      if (n) arrived(n);
+    }) : new BusWatch(["type='method_call',interface='org.freedesktop.Notifications',member='Notify'"], (m) => {
       const n = noticeOf(m), last = recent[0];
       // Um intermediário pode repassar o mesmo aviso: vale só um.
       if (!n || (last && last.title === n.title && last.body === n.body && n.at - last.at < 700)) return;
-      recent = [n, ...recent.filter((x) => x.id !== n.id)].slice(0, KEEP);
-      ctx.emit('notice', n);
+      arrived(n);
     }, (ok, why) => set(ok ? { state: 'ok', message: '' } : { state: 'blocked', message: `O sistema não deixou ler os avisos: ${why}` }));
 
     let was = false;
@@ -41,7 +50,7 @@ export const multimediaModule: AppModule = {
       if (s.notices === was) return;
       was = s.notices;
       if (!was) { watch!.stop(); recent = []; set(OFF); }
-      else if (hasBus()) watch!.start();
+      else if (windows || hasBus()) watch!.start();
       else set({ state: 'blocked', message: NO_BUS });
     };
     ctx.handle('music:state', () => music!.state);

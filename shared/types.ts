@@ -80,6 +80,8 @@ export interface Frame { width: number; height: number; landscape: boolean; led:
 export interface HwLib {
   id: string; name: string; purpose: string; installed: boolean; detail: string; canInstall: boolean;
   command: string; needsAdmin: boolean; optional: boolean;
+  /** Nome do botão quando não é "Instalar". */
+  action?: string;
 }
 export interface GeoPlace { name: string; lat: number; lon: number }
 

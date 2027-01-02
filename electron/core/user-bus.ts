@@ -10,7 +10,7 @@ export function listener(cmd: string, args: string[]): ChildProcess {
   return p;
 }
 export const hasBus = (): boolean => process.platform === 'linux' && !!which('busctl');
-export const NO_BUS = process.platform === 'linux' ? 'Falta o programa busctl, que faz parte do systemd.' : 'Por enquanto, só funciona no Linux.';
+export const NO_BUS = process.platform === 'linux' ? 'Falta o programa busctl, que faz parte do systemd.' : 'Só funciona no Linux e no Windows.';
 
 /** O busctl devolve cada valor como { type, data }, em qualquer nível. */
 export function unwrap(v: any): any {

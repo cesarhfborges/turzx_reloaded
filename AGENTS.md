@@ -55,7 +55,7 @@ O conceito central é o **grupo** (`shared/groups.ts`): painéis ou player de m�
 - **Texto que se pode marcar:** a seleção é desligada no app todo. Campos e o código continuam livres; um texto feito para copiar (mensagem de erro, registro) leva a classe `copy`.
 - **Efeitos visuais:** degradê e brilho (barra, medidor, linha), sombra e contorno (textos). Chaves, valores padrão e limites ficam em `shared/effects.ts` (com testes), o desenho em `src/app/engine/draw.ts` e os campos em `schema.ts`. Todo efeito começa desligado, tem quantidade e obedece ao botão geral da tela (`display.EFFECTS`).
 - **Cadeado e cor conforme o valor:** ficam no tema como `LOCKED` e `COLOR_STEPS` (`shared/steps.ts`); o programa original ignora os dois.
-- **Música, volume e avisos:** `electron/modules/multimedia.ts` e `music.ts` conversam com o sistema pelo `busctl` (`electron/core/user-bus.ts`). Nada é lido sem a permissão em Configurações > Multimídia, e os avisos nunca são gravados. Fila, tempo e testes das notificações ficam em `src/app/core/balloons.ts`.
+- **Música, volume e avisos:** `electron/modules/multimedia.ts` e `music.ts` conversam com o sistema pelo `busctl` (`electron/core/user-bus.ts`) no Linux; no Windows, com `assets/windows/multimedia.ps1` (`electron/core/windows-media.ts`), um script só em ASCII que troca linhas de JSON com o app. Nada é lido sem a permissão em Configurações > Multimídia, e os avisos nunca são gravados. Fila, tempo e testes das notificações ficam em `src/app/core/balloons.ts`.
 - **Layout ou tema de cor das notificações:** descreva-o em `LAYOUTS` ou `SKINS` (`shared/multimedia.ts`); cada layout também precisa de um desenho em `DRAWINGS` (`src/app/engine/balloon.ts`, há teste). Avisos, música e volume têm layouts e ajustes separados. Os estilos `mac` e `windows` existem nos três tipos e trazem as próprias cores em `set`; ao sair deles, as cores da pessoa voltam.
 - **Abrir com o computador:** `electron/modules/startup.ts` grava só o próprio arquivo de início; `--hidden` abre direto na bandeja.
 - **Divisórias do editor:** a linha que se arrasta é `src/app/shared/divider.ts`; larguras, mínimos e o ajuste à janela ficam em `src/app/features/editor/panes.ts` (com testes). São preferências do editor, uma por modo.
@@ -80,6 +80,7 @@ O conceito central é o **grupo** (`shared/groups.ts`): painéis ou player de m�
 ## Limites conhecidos
 
 - As cotações vêm do CoinGecko e do Yahoo Finance; o do Yahoo não é um serviço oficial e pode mudar.
-- Música, volume e avisos funcionam só no Linux. Foram testados com um tocador e avisos de mentira, em um barramento separado.
+- Música, volume e avisos funcionam no Linux e no Windows. No Linux foram testados com um tocador e avisos de mentira, em um barramento separado. No Windows, os avisos são conferidos a cada segundo, e só chegam os que passam pela central de notificações.
+- No Windows, temperaturas e ventoinhas dependem do LibreHardwareMonitor aberto como administrador, com o servidor web ligado. O botão Ativar em Configurações > Sensores faz tudo (`electron/modules/lhm.ts` e `assets/windows/lhm.ps1`). Esse servidor escuta em todas as placas de rede; é assim que ele funciona.
 - FPS não tem fonte no Linux. O clima vem do Open-Meteo, sem chave (grátis só para uso não comercial), ou do OpenWeatherMap, com chave.
 - Os displays seriais foram conferidos byte a byte com uma porta falsa, não com o aparelho. Os modelos ligados direto por USB e a versão para macOS não foram testados. Os pacotes do Windows não têm assinatura digital: o SmartScreen avisa na primeira vez.

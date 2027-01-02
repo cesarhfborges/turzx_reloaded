@@ -4,6 +4,7 @@ import { app, dialog, nativeTheme, shell } from 'electron';
 import type { AppModule } from '../core/context.ts';
 import { log } from '../core/log.ts';
 import { fans, isCpuFan } from './linux-sensors.ts';
+import { isLhmCpuFan, lastFans } from './lhm.ts';
 import { interfaceNames } from './sensors.ts';
 
 let timer: NodeJS.Timeout | undefined;
@@ -44,14 +45,14 @@ export const systemModule: AppModule = {
     });
 
     ctx.handle('system:info', async () => {
-      const list = process.platform === 'linux' ? fans() : [];
+      const list = process.platform === 'linux' ? fans() : process.platform === 'win32' ? lastFans() : [];
       const { SerialPort } = await import('serialport');
       const ports = await SerialPort.list().catch(() => []);
       return {
         platform: process.platform, version: app.getVersion(),
         locale: (['LC_TIME', 'LANGUAGE', 'LC_ALL', 'LC_CTYPE', 'LANG'].map((k) => process.env[k]?.split(':')[0]).find(Boolean) || app.getLocale()).split('.')[0].replace('_', '-'),
         ports: ports.filter((p) => p.vendorId || !/ttyS\d+$/.test(p.path)).map((p) => ({ path: p.path, label: p.manufacturer ? `${p.path} (${p.manufacturer})` : p.path })),
-        interfaces: interfaceNames(), fans: list, autoFan: list.find((f) => isCpuFan(f.id))?.id ?? null,
+        interfaces: interfaceNames(), fans: list, autoFan: list.find((f) => (process.platform === 'win32' ? isLhmCpuFan(f.id) : isCpuFan(f.id)))?.id ?? null,
       };
     });
     ctx.handle('system:openExternal', async (url) => { if (/^https:\/\//.test(url)) await shell.openExternal(url); });

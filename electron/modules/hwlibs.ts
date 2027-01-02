@@ -5,6 +5,7 @@ import type { HwLib } from '../../shared/types.ts';
 import type { AppModule } from '../core/context.ts';
 import { log } from '../core/log.ts';
 import { run, stream, which } from '../core/run.ts';
+import { findLhm, lhmAnswers, openLhm } from './lhm.ts';
 import { amdGpu, cpuTemperature, fans, hasGpuFrom } from './linux-sensors.ts';
 
 const MANAGERS: Record<string, string[]> = {
@@ -24,7 +25,7 @@ const USB_RULE = '/etc/udev/rules.d/70-usb-display.rules';
 // pode reclamar de outro aparelho e, no pior caso, a regra passa a valer ao reconectar o cabo.
 const USB_SCRIPT = `printf '%s\\n' 'SUBSYSTEM=="usb", ATTR{idVendor}=="1cbe", MODE="0666"' > ${USB_RULE} || exit 1; udevadm control --reload-rules; udevadm trigger --subsystem-match=usb --attr-match=idVendor=1cbe; exit 0`;
 
-interface Entry { id: string; name: string; purpose: string; installed: boolean; optional: boolean; detail: string; argv: string[] | null }
+interface Entry { id: string; name: string; purpose: string; installed: boolean; optional: boolean; detail: string; argv: string[] | null; /** Já está no computador e só falta abrir. */ open?: string }
 
 async function linuxLibs(): Promise<Entry[]> {
   const user = userInfo().username;
@@ -64,11 +65,13 @@ async function linuxLibs(): Promise<Entry[]> {
   return list;
 }
 async function windowsLibs(): Promise<Entry[]> {
-  const on = await fetch('http://127.0.0.1:8085/data.json', { signal: AbortSignal.timeout(900) }).then((r) => r.ok).catch(() => false);
+  const on = await lhmAnswers(), exe = on ? null : findLhm();
   return [
     {
       id: 'lhm', name: 'LibreHardwareMonitor', purpose: 'Temperaturas, ventoinhas e placa de vídeo', installed: on, optional: false,
-      detail: on ? 'Respondendo.' : 'Depois de instalar, abra-o como administrador e ligue Options > Remote Web Server.',
+      detail: on ? 'Respondendo.'
+        : exe ? 'Instalado, mas não está aberto ou o servidor web dele está desligado.' : 'O app instala, configura e abre. O Windows vai pedir permissão.',
+      open: exe ?? undefined,
       argv: which('winget') ? ['winget', 'install', '--id', 'LibreHardwareMonitor.LibreHardwareMonitor', '-e', '--accept-package-agreements', '--accept-source-agreements'] : null,
     },
     { id: 'nvidia', name: 'Driver NVIDIA (nvidia-smi)', purpose: 'Leitura da GPU NVIDIA', installed: !!which('nvidia-smi'), optional: true, detail: '', argv: null },
@@ -84,11 +87,20 @@ export const hwlibsModule: AppModule = {
   id: 'hwlibs',
   setup(ctx) {
     const linux = process.platform === 'linux';
-    ctx.handle('hwlibs:list', async () => (await entries()).map(({ argv, ...e }): HwLib => ({
-      ...e, canInstall: !!argv && !e.installed, needsAdmin: linux, command: argv ? argv.join(' ') : '',
+    ctx.handle('hwlibs:list', async () => (await entries()).map(({ argv, open, ...e }): HwLib => ({
+      ...e, canInstall: (!!argv || !!open) && !e.installed, needsAdmin: linux, command: open ?? (argv ? argv.join(' ') : ''), ...(open ? { action: 'Ativar' } : {}),
     })));
     ctx.handle('hwlibs:install', async (id) => {
       const e = (await entries()).find((x) => x.id === id);
+      /** Abrir faz parte: instalado e fechado, ele não entrega nenhum sensor. */
+      const activate = async (exe: string) => {
+        ctx.emit('hwlibs:log', `> ${exe}\n`);
+        installing++;
+        const why = await openLhm(exe).finally(() => { installing--; });
+        log[why ? 'error' : 'info']('Bibliotecas', why ? `LibreHardwareMonitor: ${why}` : 'LibreHardwareMonitor: respondendo');
+        return why ? { ok: false, message: why } : { ok: true, message: 'LibreHardwareMonitor: pronto.' };
+      };
+      if (e?.open) return activate(e.open);
       if (!e?.argv) return { ok: false, message: 'Este item precisa ser instalado manualmente.' };
       const [cmd, ...args] = linux ? ['pkexec', ...e.argv] : e.argv;
       if (!which(cmd)) return { ok: false, message: `Não encontrei o programa "${cmd}", que pede a senha de administrador.` };
@@ -98,6 +110,8 @@ export const hwlibsModule: AppModule = {
       installing++;
       const code = await stream(cmd, args, (t) => { out += t; last = t.trim().split('\n').at(-1) || last; ctx.emit('hwlibs:log', t); }).finally(() => { installing--; });
       log[code === 0 ? 'info' : 'error']('Bibliotecas', code === 0 ? `${e.name}: pronto` : `${e.name}: terminou com o código ${code}`, out);
+      const exe = code === 0 && id === 'lhm' ? findLhm() : null;
+      if (exe) return activate(exe);
       if (code === 0) return { ok: true, message: `${e.name}: pronto.` };
       if (linux && code === 126) return { ok: false, message: 'O pedido de senha foi fechado, e nada foi alterado.' };
       const why = last ? ` O sistema respondeu: ${last.slice(0, 200)}` : '';
