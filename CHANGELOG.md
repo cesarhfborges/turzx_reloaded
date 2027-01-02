@@ -1,5 +1,11 @@
 # Versões
 
+## 0.3.0 (2027-01-02)
+
+### Novidades
+
+- sensores, música, volume e avisos no Windows (1614a90)
+
 ## 0.2.1 (2026-12-30)
 
 ### Correções
